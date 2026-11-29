@@ -1,0 +1,16 @@
+# Generated site archives
+*.zip
+*.tar
+*.tar.gz
+
+# Consumed SSL domain-validation tokens (one-time, host-verified)
+.well-known/pki-validation/
+
+# OS noise
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Editor noise
+*.swp
+*~
