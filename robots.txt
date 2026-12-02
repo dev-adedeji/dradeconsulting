@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+
+Disallow: /admin/
+Disallow: /api/
+Disallow: /pay.php
+Disallow: /pay-return.php
+Disallow: /booking-thank-you.php
+Disallow: /inc/
+
+Sitemap: https://dradeconsulting.com.ng/sitemap.xml
