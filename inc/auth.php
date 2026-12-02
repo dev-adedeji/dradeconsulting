@@ -343,7 +343,8 @@ function drade_admin_user(): ?array
         'id'    => (int) $_SESSION['admin_id'],
         'email' => (string) ($_SESSION['admin_email'] ?? ''),
         'name'  => (string) ($_SESSION['admin_name'] ?? ''),
-        'role'  => (string) ($_SESSION['admin_role'] ?? 'admin'),
+        // Fail closed: unset role defaults to least privilege, not admin.
+        'role'  => (string) ($_SESSION['admin_role'] ?? 'staff'),
     ];
 }
 
@@ -389,7 +390,8 @@ function drade_require_admin(): array
         'id'    => (int) $_SESSION['admin_id'],
         'email' => (string) ($_SESSION['admin_email'] ?? ''),
         'name'  => (string) ($_SESSION['admin_name'] ?? ''),
-        'role'  => (string) ($_SESSION['admin_role'] ?? 'admin'),
+        // Fail closed: unset role defaults to least privilege, not admin.
+        'role'  => (string) ($_SESSION['admin_role'] ?? 'staff'),
     ];
 }
 
@@ -405,7 +407,8 @@ function drade_require_admin(): array
 function drade_require_admin_role(string ...$roles): array
 {
     $admin = drade_require_admin();
-    $role  = (string) ($_SESSION['admin_role'] ?? 'admin');
+    // Fail closed: an unset session role must never be treated as admin.
+    $role  = (string) ($_SESSION['admin_role'] ?? 'staff');
 
     if ($roles !== [] && !in_array($role, $roles, true)) {
         drade_admin_forbidden();

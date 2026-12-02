@@ -14,6 +14,13 @@
 -- Run     : mysql -u <user> -p <db> < database/migrations/002_admin_v2.sql
 -- Rollback: none (forward-only). New tables are additive and unread until the
 --           app deploys; restore from backup to back out.
+-- -----------------------------------------------------------------------------
+-- Security note: booking_activity FK is ON DELETE RESTRICT so audit history
+-- survives booking deletion. Existing installs: run
+--   ALTER TABLE booking_activity DROP FOREIGN KEY fk_activity_booking;
+--   ALTER TABLE booking_activity ADD CONSTRAINT fk_activity_booking
+--     FOREIGN KEY (booking_id) REFERENCES bookings(id)
+--     ON UPDATE CASCADE ON DELETE RESTRICT;
 -- =============================================================================
 
 SET NAMES utf8mb4;
@@ -45,6 +52,7 @@ FROM `admin_users`;
 -- -----------------------------------------------------------------------------
 -- 1.2 booking_activity - audit log of booking state changes.
 --     staff_id is intentionally NOT a foreign key (NULL = system/webhook event).
+--     FK is ON DELETE RESTRICT so the audit trail survives any booking deletion.
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `booking_activity` (
   `id`         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -56,7 +64,7 @@ CREATE TABLE IF NOT EXISTS `booking_activity` (
   PRIMARY KEY (`id`),
   KEY `idx_activity_booking` (`booking_id`, `created_at`),
   CONSTRAINT `fk_activity_booking` FOREIGN KEY (`booking_id`)
-    REFERENCES `bookings` (`id`) ON UPDATE CASCADE ON DELETE CASCADE
+    REFERENCES `bookings` (`id`) ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- -----------------------------------------------------------------------------

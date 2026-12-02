@@ -330,14 +330,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 && (int) $target['active'] === 1
                 && $toActive === '0'
                 && $activeAdminCount($pdo) <= 1) {
-                // Refuse to strand the console without an active admin.
-                $errors[] = 'You cannot deactivate the last active admin.';
+                // Fast-path notice; the guarded UPDATE below is authoritative.
+                $errors[] = 'At least one active admin must remain.';
             }
 
             if ($errors === []) {
-                $stmt = $pdo->prepare('UPDATE `staff_users` SET `active` = :a WHERE `id` = :id');
-                $stmt->execute([':a' => $toActive, ':id' => $staffId]);
-                $_SESSION['flash_success'] = $toActive === '1' ? 'Account activated.' : 'Account deactivated.';
+                if ($toActive === '0') {
+                    // Atomic guard: deactivate only if another active admin remains.
+                    $stmt = $pdo->prepare(
+                        "UPDATE `staff_users` SET `active` = 0"
+                        . " WHERE `id` = :id AND `role` = 'admin' AND `active` = 1"
+                        . " AND (SELECT cnt FROM (SELECT COUNT(*) cnt FROM `staff_users`"
+                        . " WHERE `role` = 'admin' AND `active` = 1) x) > 1"
+                    );
+                    $stmt->execute([':id' => $staffId]);
+                    if ($stmt->rowCount() === 0) {
+                        // Active admin count unchanged: either not an active admin, or it is the last one.
+                        $stillActive = $fetchStaff($pdo, $staffId);
+                        if ($stillActive !== null && (int) $stillActive['active'] === 1) {
+                            $errors[] = 'At least one active admin must remain.';
+                        } else {
+                            $stmt = $pdo->prepare('UPDATE `staff_users` SET `active` = 0 WHERE `id` = :id');
+                            $stmt->execute([':id' => $staffId]);
+                            $_SESSION['flash_success'] = 'Account deactivated.';
+                        }
+                    } else {
+                        $_SESSION['flash_success'] = 'Account deactivated.';
+                    }
+                } else {
+                    $stmt = $pdo->prepare('UPDATE `staff_users` SET `active` = 1 WHERE `id` = :id');
+                    $stmt->execute([':id' => $staffId]);
+                    $_SESSION['flash_success'] = 'Account activated.';
+                }
             }
         } elseif ($action === 'change_staff_role') {
             $staffId = $postInt('staff_id', 0);
@@ -350,13 +374,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 && (string) $target['role'] === 'admin'
                 && (int) $target['active'] === 1
                 && $activeAdminCount($pdo) <= 1) {
-                $errors[] = 'You cannot demote the last active admin.';
+                // Fast-path notice; the guarded UPDATE below is authoritative.
+                $errors[] = 'At least one active admin must remain.';
             }
 
             if ($errors === []) {
-                $stmt = $pdo->prepare('UPDATE `staff_users` SET `role` = :r WHERE `id` = :id');
-                $stmt->execute([':r' => $newRole, ':id' => $staffId]);
-                $_SESSION['flash_success'] = 'Role updated.';
+                if ($newRole === 'staff') {
+                    // Atomic guard: demote only if another active admin remains.
+                    $stmt = $pdo->prepare(
+                        "UPDATE `staff_users` SET `role` = 'staff'"
+                        . " WHERE `id` = :id AND `role` = 'admin' AND `active` = 1"
+                        . " AND (SELECT cnt FROM (SELECT COUNT(*) cnt FROM `staff_users`"
+                        . " WHERE `role` = 'admin' AND `active` = 1) x) > 1"
+                    );
+                    $stmt->execute([':id' => $staffId]);
+                    if ($stmt->rowCount() === 0) {
+                        // Guard failed: still an active admin (the last one), or not an admin at all.
+                        $stillAdmin = $fetchStaff($pdo, $staffId);
+                        if ($stillAdmin !== null && (string) $stillAdmin['role'] === 'admin'
+                            && (int) $stillAdmin['active'] === 1) {
+                            $errors[] = 'At least one active admin must remain.';
+                        } else {
+                            $stmt = $pdo->prepare('UPDATE `staff_users` SET `role` = :r WHERE `id` = :id');
+                            $stmt->execute([':r' => $newRole, ':id' => $staffId]);
+                            $_SESSION['flash_success'] = 'Role updated.';
+                        }
+                    } else {
+                        $_SESSION['flash_success'] = 'Role updated.';
+                    }
+                } else {
+                    $stmt = $pdo->prepare('UPDATE `staff_users` SET `role` = :r WHERE `id` = :id');
+                    $stmt->execute([':r' => $newRole, ':id' => $staffId]);
+                    $_SESSION['flash_success'] = 'Role updated.';
+                }
             }
         } else {
             $errors[] = 'Unknown action.';
@@ -802,7 +852,7 @@ require __DIR__ . '/partials/header.php';
             </select>
           </label>
           <label>Temporary password
-            <input type="text" name="password" minlength="8" autocomplete="new-password" required placeholder="At least 8 characters">
+            <input type="password" name="password" minlength="8" autocomplete="new-password" required placeholder="At least 8 characters">
           </label>
           <p class="help">Share this temporary password securely; the user should change it after first login.</p>
           <button class="btn" type="submit">Create account</button>
