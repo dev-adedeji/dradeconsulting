@@ -35,6 +35,11 @@ jobs:
             --exclude='deploy/' \
             ./ deploy/
 
+      - name: Test SFTP server connectivity
+        run: |
+          echo "Testing SFTP endpoint..."
+          nc -vz -w 10 102.203.116.18 1624
+
       - name: Upload website through SFTP
         uses: wlixcc/SFTP-Deploy-Action@v1.2.6
         with:
