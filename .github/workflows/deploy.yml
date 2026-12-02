@@ -40,26 +40,6 @@ jobs:
           echo "Testing SFTP endpoint..."
           nc -vz -w 10 102.203.116.18 1624
 
-      - name: Diagnose SSH connectivity
-        run: |
-          echo "=== Secret values (host/port/user only; key never printed) ==="
-          echo "CPANEL_HOST length: ${#CPANEL_HOST}"
-          echo "CPANEL_PORT='${CPANEL_PORT}'"
-          echo "CPANEL_USER='${CPANEL_USER}'"
-          echo "CPANEL_HOST (base64): $(printf '%s' "$CPANEL_HOST" | base64)"
-          echo "Testing SSH endpoint..."
-          ssh -vvv \
-            -o BatchMode=yes \
-            -o ConnectTimeout=15 \
-            -o StrictHostKeyChecking=no \
-            -p "${{ secrets.CPANEL_PORT }}" \
-            "${{ secrets.CPANEL_USER }}@${{ secrets.CPANEL_HOST }}" \
-            exit || true
-        env:
-          CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
-          CPANEL_PORT: ${{ secrets.CPANEL_PORT }}
-          CPANEL_USER: ${{ secrets.CPANEL_USER }}
-
       - name: Upload website through SFTP
         uses: wlixcc/SFTP-Deploy-Action@v1.2.6
         with:
@@ -72,4 +52,3 @@ jobs:
           remote_path: '/home/vcrjuuhd/public_html/'
           sftp_only: true
           delete_remote_files: false
-          sftpArgs: "-vvv -oConnectTimeout=20 -oServerAliveInterval=10 -oServerAliveCountMax=2"
