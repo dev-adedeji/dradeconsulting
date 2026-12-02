@@ -1,0 +1,35 @@
+name: Deploy Drade Consulting Website
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: dradeconsulting-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to Truehost cPanel
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Get latest repository files
+        uses: actions/checkout@v4
+
+      - name: Upload website to cPanel
+        uses: appleboy/scp-action@v1
+        with:
+          host: ${{ secrets.CPANEL_HOST }}
+          username: ${{ secrets.CPANEL_USER }}
+          port: ${{ secrets.CPANEL_PORT }}
+          key: ${{ secrets.CPANEL_SSH_KEY }}
+          passphrase: ${{ secrets.CPANEL_SSH_PASSPHRASE }}
+          fingerprint: SHA256:NO2op10k5VzYnQqtF7XZrhN3lciheVvXftVyVCfWFfU
+          source: "./"
+          target: "/home/vcrjuuhd/public_html/"
+          overwrite: true
+          rm: false
+          exclude: ".git/**,.github/**,.env,.env.*,.cpanel.yml,.gitignore,README.md"
