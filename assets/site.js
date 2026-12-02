@@ -144,4 +144,18 @@
       displayResponse('#contactFeedback', 'Network error. Please check your connection and try again.', true);
     }
   });
+  // Perf: hero video starts after first interaction or full load, never with reduced-motion.
+  const heroVideo = document.querySelector('.hero-video');
+  if (heroVideo && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    let heroStarted = false;
+    const startHeroVideo = () => {
+      if (heroStarted) return;
+      heroStarted = true;
+      heroVideo.preload = 'auto';
+      const maybe = heroVideo.play(); if (maybe?.catch) maybe.catch(() => {});
+    };
+    if (document.readyState === 'complete') startHeroVideo();
+    else window.addEventListener('load', startHeroVideo, { once: true });
+    ['pointerdown', 'scroll'].forEach(evt => window.addEventListener(evt, startHeroVideo, { once: true, passive: true }));
+  }
 })();

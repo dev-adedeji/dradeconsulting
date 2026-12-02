@@ -149,8 +149,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $result = drade_paystack_init($current);
                 if (empty($result['ok']) || empty($result['data']['authorization_url'])) {
-                    $message = (string) ($result['error'] ?? 'Could not start payment.');
-                    $_SESSION['flash_error'] = $message;
+                    // Log the raw Paystack error; flash a generic message only.
+                    drade_log_error('payment link failed: ' . (string) ($result['error'] ?? 'unknown'));
+                    $_SESSION['flash_error'] = 'Could not start payment. Please try again.';
                     break;
                 }
 

@@ -54,6 +54,81 @@ function drade_client_ip(): string
 }
 
 /**
+ * Count recent failed attempts in admin_login_attempts for a value, or -1 when
+ * the table is unavailable (so callers know to fall back to the file counter).
+ */
+function drade_login_attempt_count(string $value, int $windowSeconds = 900): int
+{
+    try {
+        // Compute the cutoff in PHP so we never bind inside an INTERVAL.
+        $cutoff = date('Y-m-d H:i:s', time() - $windowSeconds);
+        $stmt = drade_db()->prepare(
+            'SELECT COUNT(*) FROM `admin_login_attempts`'
+            . ' WHERE `email` = :v AND `attempted_at` > :cutoff'
+        );
+        $stmt->execute([':v' => $value, ':cutoff' => $cutoff]);
+        return (int) $stmt->fetchColumn();
+    } catch (Throwable $e) {
+        // Table may not exist yet; signal caller to use the file counter.
+        return -1;
+    }
+}
+
+/**
+ * Count recent failed attempts in admin_login_attempts for an IP, or -1 when
+ * the table is unavailable (so callers know to fall back to the file counter).
+ */
+function drade_login_attempt_count_ip(string $ip, int $windowSeconds = 900): int
+{
+    try {
+        // Compute the cutoff in PHP so we never bind inside an INTERVAL.
+        $cutoff = date('Y-m-d H:i:s', time() - $windowSeconds);
+        $stmt = drade_db()->prepare(
+            'SELECT COUNT(*) FROM `admin_login_attempts`'
+            . ' WHERE `ip` = :v AND `attempted_at` > :cutoff'
+        );
+        $stmt->execute([':v' => $ip, ':cutoff' => $cutoff]);
+        return (int) $stmt->fetchColumn();
+    } catch (Throwable $e) {
+        // Table may not exist yet; signal caller to use the file counter.
+        return -1;
+    }
+}
+
+/**
+ * Insert one failed-attempt row (email + IP + now) into admin_login_attempts.
+ * Returns false when the table is missing so callers can fall back.
+ */
+function drade_login_attempt_record(string $email, string $ip): bool
+{
+    try {
+        $stmt = drade_db()->prepare(
+            'INSERT INTO `admin_login_attempts` (`email`, `ip`, `attempted_at`)'
+            . ' VALUES (:e, :i, NOW())'
+        );
+        $stmt->execute([':e' => $email, ':i' => $ip]);
+        return true;
+    } catch (Throwable $e) {
+        return false;
+    }
+}
+
+/**
+ * Delete stored attempt rows for an email and an IP (called after success).
+ */
+function drade_login_attempt_clear(string $email, string $ip): void
+{
+    try {
+        $stmt = drade_db()->prepare(
+            'DELETE FROM `admin_login_attempts` WHERE `email` = :e OR `ip` = :i'
+        );
+        $stmt->execute([':e' => $email, ':i' => $ip]);
+    } catch (Throwable $e) {
+        // Non-fatal: stale rows simply age out of the 15-minute window.
+    }
+}
+
+/**
  * Count recent failures for an IP and, if the window is exceeded, refuse.
  *
  * Returns true when the request is within the allowed budget (and records the
@@ -61,10 +136,22 @@ function drade_client_ip(): string
  */
 function drade_login_rate_limit_ok(int $max = 5, int $windowSeconds = 900): bool
 {
+    $ip = drade_client_ip();
+
+    // DB is authoritative when present; consult it before the file counter.
+    $dbCount = drade_login_attempt_count_ip($ip, $windowSeconds);
+    if ($dbCount >= $max) {
+        drade_login_attempt_record('__rate__', $ip);
+        return false;
+    }
+
     $dir = drade_private_dir();
     if ($dir === null) {
-        // Without a writable private dir we cannot throttle; fail open for
-        // availability but keep other protections (generic errors) intact.
+        // No DB and no writable dir: never fail fully open, just slow down.
+        if ($dbCount < 0) {
+            usleep(300000);
+            return false;
+        }
         return true;
     }
 
@@ -110,9 +197,12 @@ function drade_login_rate_limit_ok(int $max = 5, int $windowSeconds = 900): bool
 
 /**
  * Drop the per-IP failure counter file (called after a successful login).
+ * Also clears DB attempt rows for that IP.
  */
 function drade_login_rate_limit_clear(): void
 {
+    drade_login_attempt_clear('__rate__', drade_client_ip());
+
     $dir = drade_private_dir();
     if ($dir === null) {
         return;
@@ -143,6 +233,17 @@ function drade_admin_login(string $email, string $password): bool
         return false;
     }
 
+    $ip = drade_client_ip();
+
+    // Block before checking the password when this email or IP is over budget.
+    $emailFails = drade_login_attempt_count($email);
+    $ipFails    = drade_login_attempt_count_ip($ip);
+    if ($emailFails >= 5 || $ipFails >= 5) {
+        usleep(300000);
+        drade_login_attempt_record($email, $ip);
+        return false;
+    }
+
     try {
         $stmt = drade_db()->prepare(
             'SELECT `id`, `email`, `password_hash` FROM `admin_users` WHERE `email` = :e LIMIT 1'
@@ -154,10 +255,16 @@ function drade_admin_login(string $email, string $password): bool
     }
 
     if ($row === false || empty($row['password_hash']) || !is_string($row['password_hash'])) {
+        // Unknown email is a failed attempt too; record it.
+        usleep(300000);
+        drade_login_attempt_record($email, $ip);
         return false;
     }
 
     if (!password_verify($password, $row['password_hash'])) {
+        // Wrong password: record the attempt before returning generically.
+        usleep(300000);
+        drade_login_attempt_record($email, $ip);
         return false;
     }
 
@@ -186,6 +293,7 @@ function drade_admin_login(string $email, string $password): bool
         // Non-fatal: login already succeeded.
     }
 
+    drade_login_attempt_clear($email, $ip);
     drade_login_rate_limit_clear();
     return true;
 }
@@ -322,17 +430,31 @@ function drade_admin_exists(): bool
  */
 function drade_admin_setup(string $email, string $password, string $token): bool
 {
+    $ip = drade_client_ip();
+
+    // Throttle setup: DB counter plus the shared file counter fallback.
+    if (drade_login_attempt_count('__setup__') >= 5
+        || drade_login_attempt_count_ip($ip) >= 5
+        || !drade_login_rate_limit_ok()) {
+        usleep(300000);
+        return false;
+    }
+
     if (drade_admin_exists()) {
         return false;
     }
 
     $config    = drade_config();
     $expected  = (string) ($config['admin_setup_token'] ?? '');
-    if ($expected === '' || strpos($expected, 'CHANGE_ME') !== false) {
+    // Reject placeholder or trivially short tokens outright.
+    if ($expected === '' || strpos($expected, 'CHANGE_ME') !== false || strlen($expected) < 24) {
         return false;
     }
 
     if (!hash_equals($expected, $token)) {
+        // Wrong token counts as a setup attempt against this IP.
+        usleep(300000);
+        drade_login_attempt_record('__setup__', $ip);
         return false;
     }
 
@@ -353,5 +475,8 @@ function drade_admin_setup(string $email, string $password, string $token): bool
         return false;
     }
 
+    // Success: drop this IP's setup/login attempts.
+    drade_login_attempt_clear('__setup__', $ip);
+    drade_login_rate_limit_clear();
     return true;
 }

@@ -69,8 +69,9 @@ if ((int) $booking['amount_kobo'] <= 0) {
 $result = drade_paystack_init($booking);
 
 if (empty($result['ok']) || empty($result['data']['authorization_url'])) {
-    $message = (string) ($result['error'] ?? 'Could not start payment.');
-    drade_json(['ok' => false, 'error' => $message], 502);
+    // Log the real Paystack error; show the admin a generic message only.
+    drade_log_error('payment init failed: ' . (string) ($result['error'] ?? 'unknown'));
+    drade_json(['ok' => false, 'error' => 'Could not start payment. Please try again.'], 502);
 }
 
 $authorizationUrl = (string) $result['data']['authorization_url'];

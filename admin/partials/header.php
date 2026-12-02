@@ -20,7 +20,7 @@ $adminUser   = function_exists('drade_admin_user') ? drade_admin_user() : null;
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title><?= drade_h($adminTitle) ?> &middot; Drade Admin</title>
-<link rel="stylesheet" href="../assets/admin.css">
+<!-- Perf: cache-bust admin.css --><link rel="stylesheet" href="../assets/admin.css?v=1">
 </head>
 <body>
 <header class="admin-header">

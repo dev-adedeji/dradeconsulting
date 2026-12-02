@@ -34,13 +34,16 @@
   Header always set X-Content-Type-Options "nosniff"
   Header always set X-Frame-Options "SAMEORIGIN"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  # CSP added; keep inline allowed as the site uses inline scripts/styles.
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://js.paystack.co; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; frame-src https://maps.google.com https://www.google.com https://checkout.paystack.com; connect-src 'self' https://api.paystack.co https://www.google-analytics.com https://region1.google-analytics.com; base-uri 'self'; object-src 'none'; frame-ancestors 'self'"
   # HSTS: enable only after HTTPS is confirmed working
   # Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
 </IfModule>
 
 # Compression
 <IfModule mod_deflate.c>
-  AddOutputFilterByType DEFLATE text/html text/css application/javascript application/json image/svg+xml
+  # Perf: web fonts included in compression
+  AddOutputFilterByType DEFLATE text/html text/css application/javascript application/json image/svg+xml font/woff2 font/woff application/font-woff application/vnd.ms-fontobject
 </IfModule>
 
 # Browser caching
@@ -53,14 +56,15 @@
   ExpiresByType text/css "access plus 1 week"
   ExpiresByType application/javascript "access plus 1 week"
   ExpiresByType video/mp4 "access plus 1 month"
+  # Perf: long-lived font caching added
+  ExpiresByType font/woff2 "access plus 1 year"
+  ExpiresByType font/woff "access plus 1 year"
 </IfModule>
 
 # Block direct access to inc/
 <IfModule mod_rewrite.c>
   RewriteRule ^inc/ - [F,L]
 </IfModule>
-<FilesMatch "^inc/">
-  Require all denied
-</FilesMatch>
+# FilesMatch cannot match paths; inc/.htaccess does the real denying.
 
 # END SEO/security/caching

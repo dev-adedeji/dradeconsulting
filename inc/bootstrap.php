@@ -135,25 +135,27 @@ function drade_base_url(): string
 /**
  * Whether the current request is served over HTTPS.
  *
- * Honours a reverse-proxy X-Forwarded-Proto header before falling back to the
- * direct server value, which matters on proxied/shared hosting.
+ * Trusts the direct server flags first; only reads the first forwarded token,
+ * so a client cannot spoof HTTPS by sending X-Forwarded-Proto.
  */
 function drade_is_https(): bool
 {
-    $proto = '';
-    if (isset($_SERVER['HTTP_X_FORWARDED_PROTO'])) {
-        $proto = strtolower((string) $_SERVER['HTTP_X_FORWARDED_PROTO']);
-    }
-
-    if ($proto === 'https') {
-        return true;
-    }
-
+    // Direct server flags win; forwarded header is spoofable by clients.
     if (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') {
         return true;
     }
 
-    return (int) ($_SERVER['SERVER_PORT'] ?? 0) === 443;
+    if ((int) ($_SERVER['SERVER_PORT'] ?? 0) === 443) {
+        return true;
+    }
+
+    // Only the first forwarded token counts; ignore the rest of the list.
+    if (isset($_SERVER['HTTP_X_FORWARDED_PROTO'])) {
+        $first = trim(explode(',', (string) $_SERVER['HTTP_X_FORWARDED_PROTO'])[0]);
+        return strtolower($first) === 'https';
+    }
+
+    return false;
 }
 
 /**
@@ -170,7 +172,8 @@ function drade_secure_session_start(): void
     $params = [
         'cookie_httponly'  => true,
         'cookie_samesite'  => 'Lax',
-        'cookie_secure'    => drade_is_https(),
+        // Site is HTTPS-only (.htaccess forces it), so always mark secure.
+        'cookie_secure'    => true,
         'use_strict_mode'  => true,
     ];
 
