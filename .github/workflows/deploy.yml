@@ -19,6 +19,20 @@ jobs:
       - name: Get latest repository files
         uses: actions/checkout@v4
 
+      - name: Stage deployable files
+        run: |
+          mkdir -p deploy
+          rsync -av --delete \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='.env' \
+            --exclude='.env.*' \
+            --exclude='.cpanel.yml' \
+            --exclude='.gitignore' \
+            --exclude='README.md' \
+            --exclude='deploy/' \
+            ./ deploy/
+
       - name: Upload website to cPanel
         uses: appleboy/scp-action@v1
         with:
@@ -28,8 +42,7 @@ jobs:
           key: ${{ secrets.CPANEL_SSH_KEY }}
           passphrase: ${{ secrets.CPANEL_SSH_PASSPHRASE }}
           fingerprint: SHA256:NO2op10k5VzYnQqtF7XZrhN3lciheVvXftVyVCfWFfU
-          source: "./"
+          source: "deploy/*"
           target: "/home/vcrjuuhd/public_html/"
           overwrite: true
           rm: false
-          exclude: ".git/**,.github/**,.env,.env.*,.cpanel.yml,.gitignore,README.md"
