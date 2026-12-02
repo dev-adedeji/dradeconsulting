@@ -1,0 +1,117 @@
+<?php
+/**
+ * Drade Consulting - booking-thank-you.php
+ *
+ * Confirmation / status landing page after a booking request or payment.
+ * Shows the reference and, when available, venue, date/time and amount.
+ * noindex: this page is not meant for search engines.
+ */
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/inc/bootstrap.php';
+require_once __DIR__ . '/inc/helpers.php';
+require_once __DIR__ . '/inc/db.php';
+
+$reference = '';
+if (isset($_GET['ref']) && is_string($_GET['ref'])) {
+    $reference = trim((string) $_GET['ref']);
+} elseif (isset($_GET['reference']) && is_string($_GET['reference'])) {
+    $reference = trim((string) $_GET['reference']);
+}
+
+$booking = null;
+if ($reference !== '' && preg_match('/^[A-Za-z0-9._-]{4,80}$/', $reference)) {
+    try {
+        $pdo  = drade_db();
+        $stmt = $pdo->prepare(
+            'SELECT b.*, v.name AS venue_name
+             FROM bookings b
+             JOIN venues v ON v.id = b.venue_id
+             WHERE b.reference = :reference LIMIT 1'
+        );
+        $stmt->execute([':reference' => $reference]);
+        $booking = $stmt->fetch();
+    } catch (Throwable $e) {
+        drade_log_error('booking-thank-you error: ' . $e->getMessage());
+    }
+}
+
+$venueName   = $booking ? (string) ($booking['venue_name'] ?? '') : '';
+$dateTime    = $booking ? (string) $booking['booking_date'] . ' at ' . (string) $booking['start_time'] . ' - ' . (string) $booking['end_time'] : '';
+$status      = $booking ? (string) $booking['status'] : '';
+$amountKobo  = $booking ? (int) $booking['amount_kobo'] : 0;
+$amountLabel = ($booking && $amountKobo > 0) ? drade_money($amountKobo) : '';
+$isPaid      = ($status === 'paid');
+
+$isConfirmed = in_array($status, ['confirmed', 'paid'], true);
+$message = 'Thank you. We have received your booking request and will confirm availability and price shortly.';
+if ($isPaid)        { $message = 'Thank you. Your payment has been received and your booking is confirmed.'; }
+elseif ($isConfirmed){ $message = 'Your booking is confirmed. You can complete payment using the secure link we sent you.'; }
+
+$waEnabled = (string) drade_setting('whatsapp_enabled', '0') === '1';
+$waNumber  = preg_replace('/[^0-9]/', '', (string) drade_setting('whatsapp_number', ''));
+$whatsappLink = '';
+if ($waEnabled && $waNumber !== '') {
+    $waText = rawurlencode('Hello Drade Consulting, I have a question about my booking ' . $reference . '.');
+    $whatsappLink = 'https://wa.me/' . $waNumber . '?text=' . $waText;
+}
+?>
+<!DOCTYPE html>
+<html lang="en-NG">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#080a0c" />
+<title>Booking confirmation &mdash; Drade Consulting</title>
+<link rel="icon" type="image/jpeg" href="assets/images/drade-logo.jpeg" />
+<link rel="stylesheet" href="assets/site.css?v=1" />
+</head>
+<body>
+<header class="site-header" id="top">
+  <div class="nav-shell container">
+    <a class="brand" href="index.html" aria-label="Drade Consulting, home"><img src="assets/images/drade-logo-transparent.png" alt="Drade Consulting" width="153" height="85" /></a>
+    <div class="nav-actions"><a class="button button-gold button-small" href="index.html">Back to home <span aria-hidden="true">&#8599;</span></a></div>
+  </div>
+</header>
+<main>
+  <section class="section" style="padding-top:70px;">
+    <div class="container" style="max-width:680px;">
+      <span class="section-kicker">BOOKING</span>
+      <h1 style="font-size:clamp(28px,5vw,42px);letter-spacing:-.05em;margin:16px 0 20px;"><?= $isPaid ? 'Payment confirmed' : 'Thank you' ?></h1>
+      <p style="color:#b9bab9;line-height:1.85;"><?= drade_h($message) ?></p>
+
+      <?php if ($booking): ?>
+      <div style="border:1px solid var(--line);padding:22px;margin:26px 0;background:#111317;">
+        <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;"><span style="color:#8e9197;">Reference</span><strong><?= drade_h($reference) ?></strong></div>
+        <?php if ($venueName !== ''): ?>
+        <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;"><span style="color:#8e9197;">Space</span><strong><?= drade_h($venueName) ?></strong></div>
+        <?php endif; ?>
+        <?php if ($dateTime !== ''): ?>
+        <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;"><span style="color:#8e9197;">When</span><strong><?= drade_h($dateTime) ?></strong></div>
+        <?php endif; ?>
+        <?php if ($amountLabel !== ''): ?>
+        <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;"><span style="color:#8e9197;">Amount</span><strong><?= drade_h($amountLabel) ?></strong></div>
+        <?php endif; ?>
+        <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;"><span style="color:#8e9197;">Status</span><strong><?= drade_h(ucfirst($status)) ?></strong></div>
+      </div>
+      <?php elseif ($reference !== ''): ?>
+        <p style="color:#b9bab9;">Reference: <strong><?= drade_h($reference) ?></strong></p>
+      <?php else: ?>
+        <p style="color:#b9bab9;">No booking reference was provided.</p>
+      <?php endif; ?>
+
+      <?php if ($isConfirmed && !$isPaid && $amountKobo > 0): ?>
+        <p><a class="button button-gold" href="pay.php?ref=<?= drade_h(rawurlencode($reference)) ?>">Pay now <span aria-hidden="true">&#8599;</span></a></p>
+      <?php endif; ?>
+
+      <?php if ($whatsappLink !== ''): ?>
+        <p style="margin-top:18px;"><a class="underline-link" href="<?= drade_h($whatsappLink) ?>" target="_blank" rel="noopener">Chat with us on WhatsApp &#8599;</a></p>
+      <?php endif; ?>
+      <p style="margin-top:14px;"><a class="underline-link" href="index.html">Return home &#8599;</a></p>
+    </div>
+  </section>
+</main>
+</body>
+</html>

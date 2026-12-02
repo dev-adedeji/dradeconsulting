@@ -70,16 +70,35 @@
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) $('.hero-video')?.pause();
   $('#year').textContent = new Date().getFullYear();
   function displayResponse(id, message, isError) { const target=$(id);target.replaceChildren();target.className=id==='#bookingFeedback'?'booking-feedback':'form-feedback';target.classList.add(isError?'error':'success');target.textContent=message; }
-  function demoSubmission(form, feedbackSelector, kind) {
-    const data = new FormData(form);
-    const space = data.get('space');
-    const description = kind === 'booking'
-      ? `${venues[space]?.name || 'Selected space'} · ${data.get('date')} · ${data.get('start_time')}–${data.get('end_time')} · ${data.get('guests')} guest(s)`
-      : `${data.get('topic') || 'General enquiry'} · ${data.get('name')}`;
-    displayResponse(feedbackSelector,
-      `✓ Preview check passed: ${description}. DEMO ONLY — nothing has been sent, saved or reserved. The live PHP booking system will process real requests after setup.`, false);
-    showToast('Demo preview only — no information was submitted.');
+  // Fetch the session CSRF token for real API submits.
+  let csrfPromise = null;
+  function getCsrfToken() {
+    const meta = $('meta[name="csrf-token"]');
+    if (meta && meta.content) return Promise.resolve(meta.content);
+    const hidden = $('input[name="csrf"]', bookingForm) || $('input[name="csrf"]', contactForm);
+    if (hidden && hidden.value) return Promise.resolve(hidden.value);
+    if (!csrfPromise) {
+      csrfPromise = fetch('api/csrf.php', { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+        .then(r => r.json()).then(j => (j && j.ok && j.token) ? j.token : '')
+        .catch(() => '');
+    }
+    return csrfPromise;
   }
+  // POST form fields to an API endpoint as JSON with the CSRF header.
+  async function postJson(url, payload) {
+    const token = await getCsrfToken();
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token, 'Accept': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify(Object.assign({}, payload, { csrf: token }))
+    });
+    let data = {};
+    try { data = await res.json(); } catch (e) { data = {}; }
+    return { ok: res.ok && data && data.ok === true, status: res.status, data: data };
+  }
+  const formObject = (form) => { const out = {}; new FormData(form).forEach((v, k) => { out[k] = v; }); return out; };
+  // Real booking submit via API.
   bookingForm.addEventListener('submit', async e=>{
     e.preventDefault();
     if(!bookingForm.reportValidity()) return;
@@ -87,7 +106,42 @@
     if(String(fd.get('date')) < todayString()){displayResponse('#bookingFeedback','Please choose today or a future date.',true);return;}
     if(String(fd.get('end_time')) <= String(fd.get('start_time'))){displayResponse('#bookingFeedback','End time must be later than start time.',true);return;}
     if(Number(fd.get('guests'))<1){displayResponse('#bookingFeedback','Please enter the expected number of people.',true);return;}
-    demoSubmission(bookingForm,'#bookingFeedback','booking');
+    displayResponse('#bookingFeedback','Sending your request...',false);
+    const payload = formObject(bookingForm);
+    payload.venue = payload.space;      // API expects `venue`, dialog names it `space`.
+    payload.start = payload.start_time; // Map local field names to API names.
+    payload.end = payload.end_time;
+    payload.consent = !!payload.privacy; // Dialog checkbox `privacy` maps to API `consent`.
+    try {
+      const out = await postJson('api/create-booking.php', payload);
+      if (out.ok && out.data.reference) {
+        displayResponse('#bookingFeedback', '✓ Reference ' + out.data.reference + '. ' + (out.data.message || 'We have received your request.'), false);
+        showToast('Booking request received — reference ' + out.data.reference + '.');
+        bookingForm.reset();
+        selectVenue(state.venue);
+      } else {
+        displayResponse('#bookingFeedback', (out.data && out.data.error) ? out.data.error : 'We could not send your request. Please try again.', true);
+      }
+    } catch (err) {
+      displayResponse('#bookingFeedback', 'Network error. Please check your connection and try again.', true);
+    }
   });
-  contactForm.addEventListener('submit',e=>{e.preventDefault();if(!contactForm.reportValidity())return;demoSubmission(contactForm,'#contactFeedback','contact');});
+  // Real contact submit via API.
+  contactForm.addEventListener('submit', async e=>{
+    e.preventDefault();
+    if(!contactForm.reportValidity()) return;
+    displayResponse('#contactFeedback','Sending your message...',false);
+    try {
+      const out = await postJson('api/contact.php', formObject(contactForm));
+      if (out.ok) {
+        displayResponse('#contactFeedback', '✓ ' + (out.data.message || 'Thank you. We will get back to you shortly.'), false);
+        showToast('Message sent. We will be in touch shortly.');
+        contactForm.reset();
+      } else {
+        displayResponse('#contactFeedback', (out.data && out.data.error) ? out.data.error : 'We could not send your message. Please try again.', true);
+      }
+    } catch (err) {
+      displayResponse('#contactFeedback', 'Network error. Please check your connection and try again.', true);
+    }
+  });
 })();

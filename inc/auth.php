@@ -261,8 +261,10 @@ function drade_require_admin(): array
  */
 function drade_admin_redirect(): void
 {
+    // Absolute path so it resolves from any admin subpage.
+    $target = rtrim(drade_base_url(), '/') . '/admin/index.php';
     if (!headers_sent()) {
-        header('Location: admin/index.php');
+        header('Location: ' . $target);
     }
     exit;
 }
