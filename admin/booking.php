@@ -224,8 +224,52 @@ $pillClass = 'status-' . $status;
 
 $adminTitle  = 'Booking ' . (string) ($booking['reference'] ?? '');
 $adminActive = 'dashboard';
+// Hero band already shows the identity; suppress the duplicate header title.
+$adminHideTitle = true;
 require __DIR__ . '/partials/header.php';
+
+// Presentation-only helpers for the workspace layout below (no data changes).
+$amountKobo     = (int) ($booking['amount_kobo'] ?? 0);
+$priceSet       = $amountKobo > 0;
+$bookingPrimary = null; // which action the rail emphasises for this status
+if ($status === 'new' || $status === 'reviewing') {
+    $bookingPrimary = 'confirm';
+} elseif ($status === 'confirmed' && !$priceSet) {
+    $bookingPrimary = 'price';
+} elseif ($status === 'confirmed') {
+    $bookingPrimary = 'link';
+}
+
+// Stepper state: furthest stage reached (0 requested, 1 confirmed, 2 paid).
+$reached = 0;
+if ($status === 'confirmed') {
+    $reached = 1;
+}
+if ($status === 'paid' || $status === 'refunded') {
+    $reached = 2;
+}
+$bookingStepState = static function (int $i) use ($status, $reached): string {
+    if ($status === 'refunded') {
+        return 'done';
+    }
+    if ($i < $reached) {
+        return 'done';
+    }
+    return $i === $reached ? 'current' : '';
+};
+
+// Renders a value, or a quiet dash placeholder when the field is empty.
+$disp = static function (string $v): string {
+    return $v !== '' ? drade_h($v) : '<span class="is-empty">&mdash;</span>';
+};
+
+$guestsCount = (int) ($booking['guests'] ?? 0);
+$guestsLabel = $guestsCount === 1 ? 'guest' : 'guests';
+$startTime   = drade_h(substr((string) ($booking['start_time'] ?? ''), 0, 5));
+$endTime     = drade_h(substr((string) ($booking['end_time'] ?? ''), 0, 5));
 ?>
+
+<p class="booking-back"><a href="dashboard.php">&larr; Back to all bookings</a></p>
 
 <?php if ($flashSuccess !== ''): ?>
   <div class="notice success" role="status"><?= drade_h($flashSuccess) ?></div>
@@ -235,135 +279,209 @@ require __DIR__ . '/partials/header.php';
 <?php endif; ?>
 
 <?php if ($flashLink !== ''): ?>
-  <div class="record-detail">
+  <div class="record-detail booking-link-card">
+    <h3 class="booking-card-title">Payment link ready</h3>
     <label for="paymentLink">Paystack payment link
       <input id="paymentLink" type="text" readonly value="<?= drade_h($flashLink) ?>">
     </label>
-    <div style="display:flex;gap:10px;margin-top:12px">
+    <div class="action-row">
       <button class="btn" type="button" data-copy="#paymentLink">Copy link</button>
       <a class="btn btn-outline" href="<?= drade_h($flashLink) ?>" target="_blank" rel="noopener">Open payment page</a>
     </div>
   </div>
 <?php endif; ?>
 
-<div class="record">
-  <div class="record-heading">
-    <div>
-      <div class="reference"><?= drade_h((string) ($booking['reference'] ?? '')) ?></div>
-      <h2><?= drade_h((string) ($booking['customer_name'] ?? '')) ?></h2>
-    </div>
-    <span class="status-pill <?= drade_h($pillClass) ?>"><?= drade_h($status) ?></span>
-  </div>
+<div class="booking-layout">
+  <div class="booking-main">
 
-  <div class="record-info">
-    <div><b>Email</b><?= drade_h((string) ($booking['customer_email'] ?? '')) ?></div>
-    <div><b>Phone</b><?= drade_h((string) ($booking['customer_phone'] ?? '—')) ?></div>
-    <div><b>Space</b><?= drade_h((string) ($booking['venue_name'] ?? '')) ?></div>
-    <div><b>Date</b><?= drade_h((string) ($booking['booking_date'] ?? '')) ?></div>
-    <div><b>Start</b><?= drade_h(substr((string) ($booking['start_time'] ?? ''), 0, 5)) ?></div>
-    <div><b>End</b><?= drade_h(substr((string) ($booking['end_time'] ?? ''), 0, 5)) ?></div>
-    <div><b>Guests</b><?= drade_h((string) (int) ($booking['guests'] ?? 0)) ?></div>
-    <div><b>Purpose</b><?= drade_h((string) ($booking['purpose'] ?? '—')) ?></div>
-    <div><b>Amount</b><?= drade_h(drade_money((int) ($booking['amount_kobo'] ?? 0), $currency)) ?></div>
-    <div><b>Gateway</b><?= drade_h((string) ($booking['gateway'] ?? '—')) ?></div>
-    <div><b>Gateway ref</b><?= drade_h((string) ($booking['gateway_ref'] ?? '—')) ?></div>
-    <div><b>Payment verified</b><?= drade_h((string) ($booking['payment_verified_at'] ?? '—')) ?></div>
-    <div><b>Price set</b><?= drade_h((string) ($booking['price_set_at'] ?? '—')) ?></div>
-    <div><b>Created</b><?= drade_h((string) ($booking['created_at'] ?? '')) ?></div>
-    <div><b>Updated</b><?= drade_h((string) ($booking['updated_at'] ?? '')) ?></div>
-  </div>
+    <!-- Header band anchors the page: who, where, when, and current state. -->
+    <section class="record booking-hero">
+      <div class="booking-hero-row">
+        <div class="booking-identity">
+          <div class="reference"><?= drade_h((string) ($booking['reference'] ?? '')) ?></div>
+          <h2><?= drade_h((string) ($booking['customer_name'] ?? '')) ?></h2>
+          <p class="booking-when">
+            <?= drade_h((string) ($booking['venue_name'] ?? '')) ?>
+            <span class="booking-when-sep" aria-hidden="true">&middot;</span>
+            <?= drade_h((string) ($booking['booking_date'] ?? '')) ?>
+            <span class="booking-when-sep" aria-hidden="true">&middot;</span>
+            <?= $startTime ?>&ndash;<?= $endTime ?>
+            <span class="booking-when-sep" aria-hidden="true">&middot;</span>
+            <?= $guestsCount ?> <?= $guestsLabel ?>
+          </p>
+        </div>
+        <div class="booking-state">
+          <span class="status-pill <?= drade_h($pillClass) ?>"><?= drade_h($status) ?></span>
+          <ol class="booking-stepper" aria-label="Booking progress">
+            <?php foreach (['Requested', 'Confirmed', 'Paid'] as $stepIndex => $stepLabel): $stepState = $bookingStepState($stepIndex); ?>
+              <li class="booking-step<?= $stepState !== '' ? ' is-' . $stepState : '' ?>"<?= $stepState === 'current' ? ' aria-current="step"' : '' ?>><?= drade_h($stepLabel) ?></li>
+            <?php endforeach; ?>
+          </ol>
+        </div>
+      </div>
+    </section>
 
-  <?php if (!empty($booking['notes'])): ?>
-    <div class="visitor-message"><b>Customer notes:</b> <?= drade_h((string) $booking['notes']) ?></div>
-  <?php endif; ?>
-
-  <?php if (!empty($booking['staff_note'])): ?>
-    <div class="visitor-message"><b>Staff note:</b> <?= drade_h((string) $booking['staff_note']) ?></div>
-  <?php endif; ?>
-</div>
-
-<?php if ($conflict !== null): ?>
-  <div class="conflict">
-    Heads up: booking <?= drade_h((string) ($conflict['reference'] ?? '')) ?> already holds an
-    overlapping confirmed/paid slot for this space and date.
-  </div>
-<?php endif; ?>
-
-<div class="record-detail">
-  <details open>
-  <summary style="cursor:default">Status and actions</summary>
-  <div class="action-row">
-    <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>" style="display:inline-flex">
-      <?= drade_csrf_field() ?>
-      <input type="hidden" name="action" value="confirm">
-      <button class="btn" type="submit">Confirm</button>
-    </form>
-    <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>" data-confirm="Decline this booking request?" style="display:inline-flex">
-      <?= drade_csrf_field() ?>
-      <input type="hidden" name="action" value="decline">
-      <button class="btn btn-outline" type="submit">Decline</button>
-    </form>
-    <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>" data-confirm="Mark this booking as cancelled?" style="display:inline-flex">
-      <?= drade_csrf_field() ?>
-      <input type="hidden" name="action" value="cancel">
-      <button class="btn btn-outline" type="submit">Mark cancelled</button>
-    </form>
-    <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>" data-confirm="Mark this booking as refunded?" style="display:inline-flex">
-      <?= drade_csrf_field() ?>
-      <input type="hidden" name="action" value="refund">
-      <button class="btn btn-outline" type="submit">Mark refunded</button>
-    </form>
-    <?php if ($whatsappLink !== ''): ?>
-      <a class="btn btn-outline" href="<?= drade_h($whatsappLink) ?>" target="_blank" rel="noopener">Message customer (WhatsApp)</a>
+    <?php if ($conflict !== null): ?>
+      <!-- Overlap warning stays prominent, directly under the header band. -->
+      <div class="conflict">
+        Heads up: booking <?= drade_h((string) ($conflict['reference'] ?? '')) ?> already holds an
+        overlapping confirmed/paid slot for this space and date.
+      </div>
     <?php endif; ?>
+
+    <section class="record booking-facts">
+      <!-- Facts grouped for scanning instead of one flat fifteen-row grid. -->
+      <div class="booking-group">
+        <h3 class="booking-group-title">Guest &amp; event</h3>
+        <div class="record-info booking-info">
+          <div><b>Email</b><?= $disp((string) ($booking['customer_email'] ?? '')) ?></div>
+          <div><b>Phone</b><?= $disp((string) ($booking['customer_phone'] ?? '')) ?></div>
+          <div><b>Guests</b><?= $guestsCount ?></div>
+          <div><b>Purpose</b><?= $disp((string) ($booking['purpose'] ?? '')) ?></div>
+        </div>
+        <?php if (!empty($booking['notes'])): ?>
+          <div class="visitor-message booking-note"><b>Customer notes:</b> <?= drade_h((string) $booking['notes']) ?></div>
+        <?php endif; ?>
+      </div>
+
+      <div class="booking-group">
+        <h3 class="booking-group-title">Schedule</h3>
+        <div class="record-info booking-info">
+          <div><b>Date</b><?= drade_h((string) ($booking['booking_date'] ?? '')) ?></div>
+          <div><b>Time</b><?= $startTime ?>&ndash;<?= $endTime ?></div>
+          <div><b>Created</b><?= drade_h((string) ($booking['created_at'] ?? '')) ?></div>
+          <div><b>Updated</b><?= drade_h((string) ($booking['updated_at'] ?? '')) ?></div>
+        </div>
+      </div>
+
+      <div class="booking-group">
+        <h3 class="booking-group-title">Payment</h3>
+        <p class="booking-amount">
+          <span class="booking-amount-value<?= $priceSet ? '' : ' is-empty' ?>"><?= $priceSet ? drade_h(drade_money($amountKobo, $currency)) : 'Not set yet' ?></span>
+        </p>
+        <div class="record-info booking-info">
+          <div><b>Gateway</b><?= $disp((string) ($booking['gateway'] ?? '')) ?></div>
+          <div><b>Gateway ref</b><?= $disp((string) ($booking['gateway_ref'] ?? '')) ?></div>
+          <div><b>Payment verified</b><?= $disp((string) ($booking['payment_verified_at'] ?? '')) ?></div>
+          <div><b>Price set</b><?= $disp((string) ($booking['price_set_at'] ?? '')) ?></div>
+        </div>
+      </div>
+    </section>
   </div>
-  </details>
-</div>
 
-<div class="record-detail">
-  <details open>
-  <summary style="cursor:default">Set price</summary>
-  <!-- Compact two-column price form -->
-  <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>" class="record-price-form">
-    <?= drade_csrf_field() ?>
-    <input type="hidden" name="action" value="set_price">
-    <label>Amount (NGN)
-      <input type="number" name="amount" min="0" step="0.01" inputmode="decimal"
-             value="<?= (int) ($booking['amount_kobo'] ?? 0) > 0 ? drade_h(number_format(((int) $booking['amount_kobo']) / 100, 2, '.', '')) : '' ?>"
-             placeholder="e.g. 150000">
-    </label>
-    <button class="btn" type="submit">Save price</button>
-  </form>
-  <p class="smallprint">Setting a price on a new/reviewing request also confirms it.</p>
-  </details>
-</div>
+  <aside class="booking-side" aria-label="Booking actions">
+    <?php if ($bookingPrimary === 'price'): ?>
+      <!-- Price is the next step: this card leads the rail for that case. -->
+      <section class="record-detail booking-pricecard">
+        <h3 class="booking-card-title">Set price</h3>
+        <p class="booking-card-kicker">Suggested next step</p>
+        <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>" class="record-price-form">
+          <?= drade_csrf_field() ?>
+          <input type="hidden" name="action" value="set_price">
+          <label>Amount (NGN)
+            <input type="number" name="amount" min="0" step="0.01" inputmode="decimal"
+                   value="<?= $amountKobo > 0 ? drade_h(number_format($amountKobo / 100, 2, '.', '')) : '' ?>"
+                   placeholder="e.g. 150000">
+          </label>
+          <button class="btn" type="submit">Save price</button>
+        </form>
+        <p class="smallprint">Setting a price on a new/reviewing request also confirms it.</p>
+      </section>
+    <?php endif; ?>
 
-<div class="record-detail">
-  <details open>
-  <summary style="cursor:default">Generate payment link</summary>
-  <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>" class="record-simple-form">
-    <?= drade_csrf_field() ?>
-    <input type="hidden" name="action" value="generate_link">
-    <div class="smallprint">
-      Creates a Paystack checkout for the customer. Requires status confirmed and a price above zero.
-    </div>
-    <button class="btn" type="submit">Generate payment link</button>
-  </form>
-  </details>
-</div>
+    <section class="record-detail booking-actions">
+      <h3 class="booking-card-title">Actions</h3>
+      <?php if ($bookingPrimary === 'confirm' || $bookingPrimary === 'link'): ?>
+        <p class="booking-card-kicker">Suggested next step</p>
+      <?php endif; ?>
 
-<div class="record-detail">
-  <details open>
-  <summary style="cursor:default">Staff note</summary>
-  <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>" class="record-note-form">
-    <?= drade_csrf_field() ?>
-    <input type="hidden" name="action" value="staff_note">
-    <label>Internal note
-      <textarea name="staff_note" rows="3" maxlength="2000"><?= drade_h((string) ($booking['staff_note'] ?? '')) ?></textarea>
-    </label>
-    <button class="btn" type="submit">Save note</button>
-  </form>
-  </details>
+      <?php if ($bookingPrimary === 'link'): ?>
+        <!-- Payment link is the next step once price is set and confirmed. -->
+        <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>" class="record-simple-form">
+          <?= drade_csrf_field() ?>
+          <input type="hidden" name="action" value="generate_link">
+          <div class="smallprint">
+            Creates a Paystack checkout for the customer. Requires status confirmed and a price above zero.
+          </div>
+          <button class="btn" type="submit">Generate payment link</button>
+        </form>
+      <?php endif; ?>
+
+      <div class="action-row">
+        <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>">
+          <?= drade_csrf_field() ?>
+          <input type="hidden" name="action" value="confirm">
+          <button class="btn<?= $bookingPrimary === 'confirm' ? '' : ' btn-outline' ?>" type="submit">Confirm</button>
+        </form>
+        <?php if ($whatsappLink !== ''): ?>
+          <a class="btn btn-outline" href="<?= drade_h($whatsappLink) ?>" target="_blank" rel="noopener">Message customer (WhatsApp)</a>
+        <?php endif; ?>
+      </div>
+
+      <?php if ($bookingPrimary !== 'link'): ?>
+        <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>" class="record-simple-form booking-genform">
+          <?= drade_csrf_field() ?>
+          <input type="hidden" name="action" value="generate_link">
+          <div class="smallprint">
+            Creates a Paystack checkout for the customer. Requires status confirmed and a price above zero.
+          </div>
+          <button class="btn btn-outline" type="submit">Generate payment link</button>
+        </form>
+      <?php endif; ?>
+
+      <!-- Destructive actions sit apart, quieter, each behind a JS confirm. -->
+      <div class="booking-danger">
+        <h4 class="booking-danger-title">Destructive</h4>
+        <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>" data-confirm="Decline this booking request?">
+          <?= drade_csrf_field() ?>
+          <input type="hidden" name="action" value="decline">
+          <button class="btn btn-quiet" type="submit">Decline</button>
+        </form>
+        <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>" data-confirm="Mark this booking as cancelled?">
+          <?= drade_csrf_field() ?>
+          <input type="hidden" name="action" value="cancel">
+          <button class="btn btn-quiet" type="submit">Mark cancelled</button>
+        </form>
+        <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>" data-confirm="Mark this booking as refunded?">
+          <?= drade_csrf_field() ?>
+          <input type="hidden" name="action" value="refund">
+          <button class="btn btn-quiet" type="submit">Mark refunded</button>
+        </form>
+      </div>
+    </section>
+
+    <?php if ($bookingPrimary !== 'price'): ?>
+      <section class="record-detail booking-pricecard">
+        <h3 class="booking-card-title">Set price</h3>
+        <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>" class="record-price-form">
+          <?= drade_csrf_field() ?>
+          <input type="hidden" name="action" value="set_price">
+          <label>Amount (NGN)
+            <input type="number" name="amount" min="0" step="0.01" inputmode="decimal"
+                   value="<?= $amountKobo > 0 ? drade_h(number_format($amountKobo / 100, 2, '.', '')) : '' ?>"
+                   placeholder="e.g. 150000">
+          </label>
+          <button class="btn btn-outline" type="submit">Save price</button>
+        </form>
+        <p class="smallprint">Setting a price on a new/reviewing request also confirms it.</p>
+      </section>
+    <?php endif; ?>
+
+    <section class="record-detail booking-notecard">
+      <h3 class="booking-card-title">Staff note</h3>
+      <?php if (!empty($booking['staff_note'])): ?>
+        <div class="visitor-message booking-note"><b>Current note:</b> <?= drade_h((string) $booking['staff_note']) ?></div>
+      <?php endif; ?>
+      <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>" class="record-note-form">
+        <?= drade_csrf_field() ?>
+        <input type="hidden" name="action" value="staff_note">
+        <label>Internal note
+          <textarea name="staff_note" rows="3" maxlength="2000"><?= drade_h((string) ($booking['staff_note'] ?? '')) ?></textarea>
+        </label>
+        <button class="btn btn-outline" type="submit">Save note</button>
+      </form>
+    </section>
+  </aside>
 </div>
 
 <p class="dashboard-footnote">

@@ -12,6 +12,8 @@ declare(strict_types=1);
 $adminTitle  = isset($adminTitle) && is_string($adminTitle) ? $adminTitle : 'Admin';
 $adminActive = isset($adminActive) && is_string($adminActive) ? $adminActive : '';
 $adminUser   = function_exists('drade_admin_user') ? drade_admin_user() : null;
+// Pages with their own hero (e.g. booking detail) can suppress this big title.
+$adminHideTitle = isset($adminHideTitle) && $adminHideTitle === true;
 ?>
 <!doctype html>
 <html lang="en">
@@ -20,7 +22,7 @@ $adminUser   = function_exists('drade_admin_user') ? drade_admin_user() : null;
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title><?= drade_h($adminTitle) ?> &middot; Drade Admin</title>
-<!-- Perf: cache-bust admin.css --><link rel="stylesheet" href="../assets/admin.css?v=2">
+<!-- Perf: cache-bust admin.css (bumped for booking workspace redesign) --><link rel="stylesheet" href="../assets/admin.css?v=3">
 </head>
 <body>
 <header class="admin-header">
@@ -32,8 +34,10 @@ $adminUser   = function_exists('drade_admin_user') ? drade_admin_user() : null;
 <main class="dashboard">
   <div class="dashboard-top">
     <div>
+      <?php if (!$adminHideTitle): ?>
       <div class="eyebrow"><?= drade_h($adminTitle) ?></div>
       <h1><?= drade_h($adminTitle) ?></h1>
+      <?php endif; ?>
     </div>
     <!-- Console polish: user panel + nav classes -->
     <div class="admin-user">
