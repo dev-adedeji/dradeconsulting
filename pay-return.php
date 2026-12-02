@@ -1,0 +1,203 @@
+<?php
+/**
+ * Drade Consulting - pay-return.php
+ *
+ * Customer returns here from Paystack checkout. We verify the transaction
+ * server-side (never trusting the redirect), mark the booking paid if valid,
+ * and render a branded result page. On failure we show a friendly "not
+ * completed" page with a retry link. No internals are ever exposed.
+ *
+ * Idempotent: if the booking is already paid (webhook may have beaten us),
+ * we skip re-processing and just show the confirmation.
+ */
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/inc/bootstrap.php';
+require_once __DIR__ . '/inc/helpers.php';
+require_once __DIR__ . '/inc/paystack.php';
+require_once __DIR__ . '/inc/mailer.php';
+require_once __DIR__ . '/inc/db.php';
+
+$reference = '';
+if (isset($_GET['reference']) && is_string($_GET['reference'])) {
+    $reference = trim((string) $_GET['reference']);
+} elseif (isset($_GET['trxref']) && is_string($_GET['trxref'])) {
+    $reference = trim((string) $_GET['trxref']);
+}
+
+$success     = false;
+$booking     = null;
+$amountLabel = '';
+$dateTime    = '';
+$venueName   = '';
+$showRetry   = false;
+
+if ($reference !== '' && preg_match('/^[A-Za-z0-9._-]{4,80}$/', $reference)) {
+    try {
+        $pdo  = drade_db();
+        $stmt = $pdo->prepare(
+            'SELECT b.*, v.name AS venue_name
+             FROM bookings b
+             JOIN venues v ON v.id = b.venue_id
+             WHERE b.reference = :reference LIMIT 1'
+        );
+        $stmt->execute([':reference' => $reference]);
+        $booking = $stmt->fetch();
+
+        if ($booking) {
+            $venueName = (string) ($booking['venue_name'] ?? '');
+            $dateTime  = (string) $booking['booking_date'] . ' at ' . (string) $booking['start_time']
+                       . ' - ' . (string) $booking['end_time'];
+            $amountLabel = drade_money((int) $booking['amount_kobo']);
+
+            if ((string) $booking['status'] === 'paid' && $booking['payment_verified_at'] !== null) {
+                // Already processed (likely by the webhook).
+                $success = true;
+            } else {
+                $verify = drade_paystack_verify($reference);
+                if (!empty($verify['ok']) && !empty($verify['data'])) {
+                    $data     = $verify['data'];
+                    $status   = (string) ($data['status'] ?? '');
+                    $amount   = (int) ($data['amount'] ?? 0);
+                    $currency = strtoupper((string) ($data['currency'] ?? ''));
+                    $vRef     = (string) ($data['reference'] ?? '');
+
+                    if ($status === 'success'
+                        && $vRef === $reference
+                        && $currency === 'NGN'
+                        && $amount === (int) $booking['amount_kobo']
+                    ) {
+                        $upd = $pdo->prepare(
+                            'UPDATE bookings
+                             SET status = :status,
+                                 gateway = :gateway,
+                                 gateway_ref = :gateway_ref,
+                                 payment_verified_at = NOW()
+                             WHERE id = :id AND status <> :paid'
+                        );
+                        $upd->execute([
+                            ':status'      => 'paid',
+                            ':gateway'     => 'paystack',
+                            ':gateway_ref' => $reference,
+                            ':id'          => (int) $booking['id'],
+                            ':paid'        => 'paid',
+                        ]);
+
+                        try {
+                            $to = (string) ($booking['customer_email'] ?? '');
+                            if ($to !== '') {
+                                $rows = [
+                                    'Reference' => $reference,
+                                    'Venue'     => $venueName,
+                                    'Date'      => (string) $booking['booking_date'],
+                                    'Time'      => (string) $booking['start_time'] . ' - ' . (string) $booking['end_time'],
+                                    'Amount'    => $amountLabel,
+                                ];
+                                $intro = 'We have received your payment. Your booking is confirmed.';
+                                $html  = drade_email_template('Payment received', $rows, $intro);
+                                $text  = drade_email_text('Payment received', $rows, $intro);
+                                drade_send_mail($to, 'Payment received - ' . $reference, $text, null, $html);
+                            }
+                        } catch (Throwable $e) {
+                            drade_log_error('pay-return confirmation email failed: ' . $e->getMessage());
+                        }
+
+                        $success = true;
+                    } else {
+                        $showRetry = true;
+                    }
+                } else {
+                    $showRetry = true;
+                }
+            }
+        }
+    } catch (Throwable $e) {
+        drade_log_error('pay-return error: ' . $e->getMessage());
+        $showRetry = true;
+    }
+} else {
+    $showRetry = true;
+}
+
+$whatsappLink = '';
+$waEnabled = (string) drade_setting('whatsapp_enabled', '0') === '1';
+$waNumber  = preg_replace('/[^0-9]/', '', (string) drade_setting('whatsapp_number', ''));
+if ($waEnabled && $waNumber !== '') {
+    $waText = rawurlencode('Hello Drade Consulting, I have a question about my booking ' . $reference . '.');
+    $whatsappLink = 'https://wa.me/' . $waNumber . '?text=' . $waText;
+}
+
+$retryLink = 'pay.php?ref=' . rawurlencode($reference);
+
+$heading = $success ? 'Payment confirmed' : 'Payment not completed';
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title><?= drade_h($heading) ?> &mdash; Drade Consulting</title>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<main class="section" style="max-width:760px;margin-inline:auto;padding:96px 24px;">
+  <div class="container" style="width:100%;">
+    <p class="eyebrow"><i></i> Drade Consulting</p>
+    <h1 style="font-size:clamp(30px,5vw,46px);margin:18px 0 22px;">
+      <?= drade_h($heading) ?>
+    </h1>
+
+    <?php if ($success): ?>
+      <p style="color:#b9bab9;line-height:1.8;">
+        Thank you. Your payment has been received and your booking is confirmed.
+        A confirmation email is on its way.
+      </p>
+      <div style="border:1px solid rgba(255,255,255,.12);padding:22px;margin:26px 0;background:#111317;">
+        <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;">
+          <span style="color:#8e9197;">Reference</span><strong><?= drade_h($reference) ?></strong>
+        </div>
+        <?php if ($venueName !== ''): ?>
+        <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;">
+          <span style="color:#8e9197;">Space</span><strong><?= drade_h($venueName) ?></strong>
+        </div>
+        <?php endif; ?>
+        <?php if ($dateTime !== ''): ?>
+        <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;">
+          <span style="color:#8e9197;">When</span><strong><?= drade_h($dateTime) ?></strong>
+        </div>
+        <?php endif; ?>
+        <?php if ($amountLabel !== ''): ?>
+        <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;">
+          <span style="color:#8e9197;">Amount</span><strong><?= drade_h($amountLabel) ?></strong>
+        </div>
+        <?php endif; ?>
+      </div>
+      <?php if ($whatsappLink !== ''): ?>
+        <p><a class="button" href="<?= drade_h($whatsappLink) ?>" rel="noopener" target="_blank">Chat with us on WhatsApp</a></p>
+      <?php endif; ?>
+      <p style="margin-top:22px;"><a class="underline-link" href="index.html">Return to home</a></p>
+    <?php else: ?>
+      <p style="color:#b9bab9;line-height:1.8;">
+        We could not confirm your payment. No charge was applied if the transaction
+        did not complete. If money left your account, it is typically reversed
+        automatically by the bank &mdash; please contact us if it is not.
+      </p>
+      <?php if ($reference !== ''): ?>
+        <p style="color:#8e9197;">Reference: <?= drade_h($reference) ?></p>
+      <?php endif; ?>
+      <p style="margin-top:22px;">
+        <?php if ($reference !== ''): ?>
+          <a class="button" href="<?= drade_h($retryLink) ?>">Try payment again</a>
+        <?php endif; ?>
+      </p>
+      <?php if ($whatsappLink !== ''): ?>
+        <p><a class="underline-link" href="<?= drade_h($whatsappLink) ?>" rel="noopener" target="_blank">Chat with us on WhatsApp</a></p>
+      <?php endif; ?>
+      <p style="margin-top:14px;"><a class="underline-link" href="index.html">Return to home</a></p>
+    <?php endif; ?>
+  </div>
+</main>
+</body>
+</html>
