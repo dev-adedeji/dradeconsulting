@@ -138,64 +138,62 @@ $heading = $success ? 'Payment confirmed' : 'Payment not completed';
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#080a0c" />
 <title><?= drade_h($heading) ?> &mdash; Drade Consulting</title>
-<link rel="stylesheet" href="assets/site.css">
+<!-- Perf: cache-bust after booking UI refresh -->
+<link rel="stylesheet" href="assets/site.css?v=2" />
 </head>
 <body>
 <main class="section" style="max-width:760px;margin-inline:auto;padding:96px 24px;">
   <div class="container" style="width:100%;">
     <p class="eyebrow"><i></i> Drade Consulting</p>
-    <h1 style="font-size:clamp(30px,5vw,46px);margin:18px 0 22px;">
+    <h1 style="font-size:clamp(30px,5vw,46px);margin:18px 0 20px;">
       <?= drade_h($heading) ?>
     </h1>
+    <p class="pay-status <?= $success ? 'paid' : 'unavailable' ?>"><i aria-hidden="true"><?= $success ? '&#10003;' : '&#9888;' ?></i><?= $success ? 'Paid' : 'Not completed' ?></p>
 
     <?php if ($success): ?>
-      <p style="color:#b9bab9;line-height:1.8;">
+      <p style="color:#b9bab9;line-height:1.8;margin:0;">
         Thank you. Your payment has been received and your booking is confirmed.
         A confirmation email is on its way.
       </p>
-      <div style="border:1px solid rgba(255,255,255,.12);padding:22px;margin:26px 0;background:#111317;">
-        <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;">
-          <span style="color:#8e9197;">Reference</span><strong><?= drade_h($reference) ?></strong>
-        </div>
+      <!-- Shared summary card -->
+      <div class="pay-panel">
+        <div class="pay-row"><span>Reference</span><strong><?= drade_h($reference) ?></strong></div>
         <?php if ($venueName !== ''): ?>
-        <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;">
-          <span style="color:#8e9197;">Space</span><strong><?= drade_h($venueName) ?></strong>
-        </div>
+        <div class="pay-row"><span>Space</span><strong><?= drade_h($venueName) ?></strong></div>
         <?php endif; ?>
         <?php if ($dateTime !== ''): ?>
-        <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;">
-          <span style="color:#8e9197;">When</span><strong><?= drade_h($dateTime) ?></strong>
-        </div>
+        <div class="pay-row"><span>When</span><strong><?= drade_h($dateTime) ?></strong></div>
         <?php endif; ?>
         <?php if ($amountLabel !== ''): ?>
-        <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;">
-          <span style="color:#8e9197;">Amount</span><strong><?= drade_h($amountLabel) ?></strong>
-        </div>
+        <div class="pay-row pay-amount"><span>Amount</span><strong><?= drade_h($amountLabel) ?></strong></div>
         <?php endif; ?>
       </div>
-      <?php if ($whatsappLink !== ''): ?>
-        <p><a class="button" href="<?= drade_h($whatsappLink) ?>" rel="noopener" target="_blank">Chat with us on WhatsApp</a></p>
-      <?php endif; ?>
-      <p style="margin-top:22px;"><a class="underline-link" href="index.html">Return to home</a></p>
+      <div class="pay-actions">
+        <?php if ($whatsappLink !== ''): ?>
+          <a class="button button-gold" href="<?= drade_h($whatsappLink) ?>" rel="noopener" target="_blank">Chat with us on WhatsApp</a>
+        <?php endif; ?>
+        <a class="underline-link" href="index.html">Return to home</a>
+      </div>
     <?php else: ?>
-      <p style="color:#b9bab9;line-height:1.8;">
+      <p style="color:#b9bab9;line-height:1.8;margin:0;">
         We could not confirm your payment. No charge was applied if the transaction
         did not complete. If money left your account, it is typically reversed
         automatically by the bank &mdash; please contact us if it is not.
       </p>
       <?php if ($reference !== ''): ?>
-        <p style="color:#8e9197;">Reference: <?= drade_h($reference) ?></p>
+        <div class="pay-panel"><div class="pay-row"><span>Reference</span><strong><?= drade_h($reference) ?></strong></div></div>
       <?php endif; ?>
-      <p style="margin-top:22px;">
+      <div class="pay-actions">
         <?php if ($reference !== ''): ?>
-          <a class="button" href="<?= drade_h($retryLink) ?>">Try payment again</a>
+          <a class="button button-gold" href="<?= drade_h($retryLink) ?>">Try payment again</a>
         <?php endif; ?>
-      </p>
-      <?php if ($whatsappLink !== ''): ?>
-        <p><a class="underline-link" href="<?= drade_h($whatsappLink) ?>" rel="noopener" target="_blank">Chat with us on WhatsApp</a></p>
-      <?php endif; ?>
-      <p style="margin-top:14px;"><a class="underline-link" href="index.html">Return to home</a></p>
+        <?php if ($whatsappLink !== ''): ?>
+          <a class="underline-link" href="<?= drade_h($whatsappLink) ?>" rel="noopener" target="_blank">Chat with us on WhatsApp</a>
+        <?php endif; ?>
+        <a class="underline-link" href="index.html">Return to home</a>
+      </div>
     <?php endif; ?>
   </div>
 </main>

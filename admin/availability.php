@@ -145,7 +145,8 @@ require __DIR__ . '/partials/header.php';
 <div class="record-detail">
   <details open>
   <summary style="cursor:default">Block out a slot</summary>
-  <form method="post" action="availability.php" style="grid-template-columns:1fr">
+  <!-- Two-column block form -->
+  <form method="post" action="availability.php" class="record-block-form">
     <?= drade_csrf_field() ?>
     <input type="hidden" name="action" value="add">
     <label>Space
@@ -165,7 +166,7 @@ require __DIR__ . '/partials/header.php';
     <label>End (optional)
       <input type="time" name="end">
     </label>
-    <label>Reason
+    <label class="full">Reason
       <input type="text" name="reason" maxlength="160" placeholder="e.g. Private event">
     </label>
     <button class="btn" type="submit">Add block</button>
@@ -175,7 +176,12 @@ require __DIR__ . '/partials/header.php';
 </div>
 
 <?php if ($blocks === []): ?>
-  <div class="empty">No availability blocks yet.</div>
+  <!-- Clearer empty state with a hint -->
+  <div class="empty">
+    <i aria-hidden="true">&#9671;</i>
+    <strong>No availability blocks yet.</strong>
+    <span>Blocked dates appear here as soon as you add one above.</span>
+  </div>
 <?php else: ?>
   <div class="records">
     <?php foreach ($blocks as $block): ?>

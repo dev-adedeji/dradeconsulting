@@ -219,12 +219,8 @@ if ($whatsappEnabled && $whatsappNumber !== '') {
     $whatsappLink = 'https://wa.me/' . rawurlencode($whatsappNumber) . '?text=' . rawurlencode($waText);
 }
 
+// Every status now has its own pill style in admin.css.
 $pillClass = 'status-' . $status;
-if ($status === 'paid') {
-    $pillClass = 'status-confirmed';
-} elseif ($status === 'cancelled' || $status === 'refunded') {
-    $pillClass = 'status-declined';
-}
 
 $adminTitle  = 'Booking ' . (string) ($booking['reference'] ?? '');
 $adminActive = 'dashboard';
@@ -296,7 +292,7 @@ require __DIR__ . '/partials/header.php';
 <div class="record-detail">
   <details open>
   <summary style="cursor:default">Status and actions</summary>
-  <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px">
+  <div class="action-row">
     <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>" style="display:inline-flex">
       <?= drade_csrf_field() ?>
       <input type="hidden" name="action" value="confirm">
@@ -327,7 +323,8 @@ require __DIR__ . '/partials/header.php';
 <div class="record-detail">
   <details open>
   <summary style="cursor:default">Set price</summary>
-  <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>">
+  <!-- Compact two-column price form -->
+  <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>" class="record-price-form">
     <?= drade_csrf_field() ?>
     <input type="hidden" name="action" value="set_price">
     <label>Amount (NGN)
@@ -344,7 +341,7 @@ require __DIR__ . '/partials/header.php';
 <div class="record-detail">
   <details open>
   <summary style="cursor:default">Generate payment link</summary>
-  <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>">
+  <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>" class="record-simple-form">
     <?= drade_csrf_field() ?>
     <input type="hidden" name="action" value="generate_link">
     <div class="smallprint">
@@ -358,7 +355,7 @@ require __DIR__ . '/partials/header.php';
 <div class="record-detail">
   <details open>
   <summary style="cursor:default">Staff note</summary>
-  <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>">
+  <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>" class="record-note-form">
     <?= drade_csrf_field() ?>
     <input type="hidden" name="action" value="staff_note">
     <label>Internal note

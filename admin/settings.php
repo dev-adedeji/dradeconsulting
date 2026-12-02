@@ -116,7 +116,7 @@ require __DIR__ . '/partials/header.php';
 <?php endif; ?>
 
 <div class="record-detail">
-  <form method="post" action="settings.php" style="grid-template-columns:1fr;max-width:640px">
+  <form method="post" action="settings.php" class="record-settings-form">
     <?= drade_csrf_field() ?>
 
     <label><?= $settingFields['cancellation_policy'][0] ?>

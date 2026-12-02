@@ -37,3 +37,80 @@ dialog{border:0;padding:0;color:inherit;max-width:none;background:transparent}di
 .preview-banner .preview-hide {background:transparent; border:0; font-size:23px; line-height:1; cursor:pointer; color:#241704; position:absolute; right:18px; top:50%; transform:translateY(-50%);}
 .preview-form-note { margin:7px 0 17px; color:#9f7421; font-size:12px; line-height:1.5; }
 @media(max-width:560px){.preview-banner{font-size:10px; padding-left:8px; padding-right:35px; gap:6px;}.preview-banner strong{font-size:8px;}}
+
+/* Reserve page: hero, rich space selector, grouped fields, success state. */
+.reserve-hero{position:relative;background:radial-gradient(circle at 85% -10%,rgba(131,98,48,.15),transparent 42%)}
+.reserve-hero .container{position:relative}
+.reserve-hero-meta{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:28px;padding-top:21px;border-top:1px solid rgba(255,255,255,.1)}
+.reserve-hero-meta span{display:inline-flex;align-items:center;gap:9px;font-size:11px;font-weight:700;color:#b9bab9}
+.reserve-hero-meta i{font-style:normal;color:var(--gold);font-size:12px;line-height:1}
+.contact-form.reserve-card{padding:34px 34px 30px;background:linear-gradient(180deg,#1c1e21,#1a1c1f);color-scheme:dark}
+.reserve-card .form-heading p{font-size:12px;color:#9a9ca0;line-height:1.75;margin:11px 0 24px;max-width:540px}
+.contact-form .space-selector{gap:10px;margin-bottom:6px}
+.contact-form .space-option{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-height:0;padding:15px 16px 14px;text-align:left;font-size:12px;background:#131518;border:1px solid #3a3d41;color:#e8e6df;transition:border-color .2s,background .2s,transform .2s var(--ease)}
+.contact-form .space-option:hover{border-color:#6b5a37;transform:translateY(-2px)}
+.contact-form .space-option.active{background:#1b1812;border-color:var(--gold);box-shadow:inset 0 0 0 1px rgba(215,179,106,.5)}
+.space-option-name{font-family:var(--display);font-weight:800;font-size:13px;letter-spacing:-.02em;color:#f2efe7}
+.contact-form .space-option.active .space-option-name{color:var(--gold-soft)}
+.space-option-desc{font-size:11px;line-height:1.65;color:#98999b;font-weight:400}
+.space-option-cta{margin-top:5px;font-size:9px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;color:var(--gold);display:inline-flex;align-items:center;gap:8px}
+.space-option-cta::after{content:'\2192';transition:transform .2s}
+.contact-form .space-option:hover .space-option-cta::after,.contact-form .space-option.active .space-option-cta::after{transform:translateX(3px)}
+.booking-group-label{display:flex;align-items:center;gap:11px;margin:27px 0 16px;font-size:9px;font-weight:800;letter-spacing:.18em;color:var(--gold)}
+.booking-group-label i{font-style:normal;min-width:22px;height:22px;display:grid;place-items:center;border:1px solid rgba(215,179,106,.35);font-size:10px}
+.booking-slot-note{display:flex;gap:11px;align-items:flex-start;background:#131518;border:1px dashed #3f4247;padding:13px 15px;margin:0 0 6px;font-size:11px;line-height:1.7;color:#9a9ca0}
+.booking-slot-note::before{content:'';flex:none;width:6px;height:6px;border-radius:50%;background:var(--gold);margin-top:7px}
+.contact-form .booking-form-grid input,.contact-form .booking-form-grid select,.contact-form .booking-form-grid textarea{background:#111315;border:1px solid #404347;color:#f7f7f6;height:47px;min-height:47px;padding:12px 13px;font-size:13px;transition:border-color .2s}
+.contact-form .booking-form-grid textarea{height:auto;min-height:0;padding:13px}
+.contact-form .booking-form-grid input:focus,.contact-form .booking-form-grid select:focus,.contact-form .booking-form-grid textarea:focus{border-color:var(--gold);outline:0}
+.contact-form .booking-form-grid ::placeholder{color:#777879}
+.contact-form .consent-row{gap:12px;margin:24px 0 20px;padding:14px 16px;background:#131518;border:1px solid #2f3236;font-size:12px;line-height:1.65;color:#a9abab;transition:border-color .2s}
+.contact-form .consent-row:hover{border-color:#3f4247}
+.contact-form .consent-row input{width:16px;height:16px;margin-top:2px;accent-color:#b38b4c;flex:none}
+.button[disabled]{opacity:.55;transform:none;cursor:progress}
+.booking-success{margin-top:24px;background:linear-gradient(180deg,#101b14,#111417);border:1px solid #2e5c3f;padding:26px}
+.booking-success-badge{width:44px;height:44px;border-radius:50%;border:1px solid #4e8554;color:#a9d99f;display:grid;place-items:center;font-size:17px;margin-bottom:16px}
+.booking-success h3{font-size:21px;letter-spacing:-.03em;margin:0 0 8px}
+.booking-success>p{font-size:12.5px;line-height:1.75;color:#b9bab9;margin:0 0 16px}
+.booking-success-ref{display:flex;flex-wrap:wrap;align-items:center;gap:12px;background:#0d0f10;border:1px solid #37383a;padding:11px 13px;margin:0 0 18px}
+.booking-success-ref span{font-size:10px;color:#8e9197;letter-spacing:.1em;text-transform:uppercase;font-weight:800}
+.booking-success-ref b{font-family:var(--display);font-size:13px;letter-spacing:.14em;color:var(--gold-soft)}
+.booking-success-copy{background:transparent;border:1px solid #4a4d52;color:#cfcdc6;font-size:10px;font-weight:700;letter-spacing:.08em;padding:7px 11px;margin-left:auto;transition:border-color .2s,color .2s}
+.booking-success-copy:hover{border-color:var(--gold);color:var(--gold)}
+.booking-success-steps{list-style:none;margin:0;padding:16px 0 0;border-top:1px solid #233326;display:grid;gap:9px}
+.booking-success-steps li{display:flex;gap:11px;font-size:11.5px;line-height:1.65;color:#a9aba7}
+.booking-success-steps i{font-style:normal;flex:none;color:var(--gold);font-size:10px;font-weight:800;margin-top:3px}
+.booking-success-cta{margin-top:22px}
+/* Floating WhatsApp button, mobile-safe placement. */
+.whatsapp-float{position:fixed;bottom:22px;right:22px;z-index:90;display:inline-flex;align-items:center;gap:8px;background:#1b1d20;color:var(--gold);border:1px solid var(--gold);padding:12px 16px;font-size:12px;font-weight:700;box-shadow:0 14px 34px rgba(0,0,0,.45);transition:background .2s,color .2s,transform .2s}
+.whatsapp-float:hover{background:var(--gold);color:#16120c;transform:translateY(-2px)}
+/* Payment and confirmation pages: status chips, summary card, actions. */
+.pay-status{display:inline-flex;align-items:center;gap:9px;border:1px solid;padding:8px 13px;font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;margin:0 0 20px}
+.pay-status i{font-style:normal;font-size:12px;line-height:1}
+.pay-status.paid{color:#a8e9a1;border-color:#4e8554;background:#12211a}
+.pay-status.awaiting{color:#e3c28f;border-color:#8a6f3c;background:#1c1712}
+.pay-status.unavailable{color:#e59e9e;border-color:#a85c5c;background:#241414}
+.pay-status.neutral{color:#c9cbc9;border-color:#55575a;background:#1a1c1e}
+.pay-panel{background:#111317;border:1px solid #37383a;padding:10px 24px;margin:26px 0}
+.pay-row{display:flex;justify-content:space-between;align-items:baseline;gap:18px;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:13px}
+.pay-row:last-child{border-bottom:0}
+.pay-row span{color:#8e9197;font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;flex:none}
+.pay-row strong{font-weight:700;text-align:right;overflow-wrap:anywhere}
+.pay-row.pay-amount strong{color:var(--gold-soft);font-size:16px;font-family:var(--display)}
+.pay-note{display:flex;gap:10px;align-items:flex-start;font-size:11.5px;line-height:1.7;color:#9a9ca0;margin-top:18px}
+.pay-note i{font-style:normal;color:var(--gold);flex:none}
+.pay-actions{display:flex;flex-wrap:wrap;gap:14px 26px;align-items:center;margin-top:26px}
+@media(max-width:650px){
+.contact-form .space-selector{grid-template-columns:1fr}
+.contact-form.reserve-card{padding:26px 20px}
+.reserve-hero-meta{gap:8px 18px}
+.booking-success{padding:22px 18px}
+.booking-success-copy{margin-left:0}
+.pay-panel{padding:4px 18px}
+.pay-row{flex-direction:column;align-items:flex-start;gap:3px;padding:12px 0}
+.pay-row strong{text-align:left}
+.whatsapp-float{right:14px;bottom:calc(14px + env(safe-area-inset-bottom));width:52px;height:52px;padding:0;justify-content:center}
+.whatsapp-float-label{display:none}
+.whatsapp-float-arrow{font-size:15px}
+.reserve-page .footer-bottom{padding-bottom:84px}
+}

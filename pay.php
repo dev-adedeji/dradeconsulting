@@ -107,6 +107,25 @@ if ($state === 'paid')     { $heading = 'Already paid'; }
 if ($state === 'notfound') { $heading = 'Booking not found'; }
 if ($state === 'invalid')  { $heading = 'Invalid link'; }
 if ($state === 'error')    { $heading = 'Payment unavailable'; }
+
+// Presentation only: status chip + friendlier date label for the summary card.
+$chipClass = 'neutral';
+$chipIcon  = '&#9432;';
+$chipLabel = 'Booking status';
+if ($state === 'paid')          { $chipClass = 'paid';        $chipIcon = '&#10003;'; $chipLabel = 'Paid'; }
+elseif ($state === 'awaiting')  { $chipClass = 'awaiting';    $chipIcon = '&#9201;';  $chipLabel = 'Awaiting confirmation'; }
+elseif ($state === 'ready')     { $chipClass = 'awaiting';    $chipIcon = '&#9201;';  $chipLabel = 'Ready for payment'; }
+elseif ($state === 'error')     { $chipClass = 'unavailable'; $chipIcon = '&#9888;';  $chipLabel = 'Payment unavailable'; }
+elseif ($state === 'notfound')  { $chipClass = 'unavailable'; $chipIcon = '&#9432;';  $chipLabel = 'Not found'; }
+elseif ($state === 'invalid')   { $chipClass = 'unavailable'; $chipIcon = '&#9432;';  $chipLabel = 'Invalid link'; }
+
+$dateLabel = '';
+if ($booking) {
+    $ts = strtotime((string) $booking['booking_date']);
+    $datePrefix = $ts !== false ? date('D, j M Y', $ts) : (string) $booking['booking_date'];
+    $dateLabel = drade_h($datePrefix) . ' &middot; ' . drade_h(substr((string) $booking['start_time'], 0, 5))
+               . ' &ndash; ' . drade_h(substr((string) $booking['end_time'], 0, 5));
+}
 ?>
 <!DOCTYPE html>
 <html lang="en-NG">
@@ -117,7 +136,8 @@ if ($state === 'error')    { $heading = 'Payment unavailable'; }
 <meta name="theme-color" content="#080a0c" />
 <title><?= drade_h($heading) ?> &mdash; Drade Consulting</title>
 <link rel="icon" type="image/jpeg" href="assets/images/drade-logo.jpeg" />
-<link rel="stylesheet" href="assets/site.css?v=1" />
+<!-- Perf: cache-bust after booking UI refresh -->
+<link rel="stylesheet" href="assets/site.css?v=2" />
 </head>
 <body>
 <header class="site-header" id="top">
@@ -130,45 +150,51 @@ if ($state === 'error')    { $heading = 'Payment unavailable'; }
   <section class="section" style="padding-top:70px;">
     <div class="container" style="max-width:680px;">
       <span class="section-kicker">SECURE PAYMENT</span>
-      <h1 style="font-size:clamp(28px,5vw,42px);letter-spacing:-.05em;margin:16px 0 20px;"><?= drade_h($heading) ?></h1>
+      <h1 style="font-size:clamp(28px,5vw,42px);letter-spacing:-.05em;margin:16px 0 18px;"><?= drade_h($heading) ?></h1>
+      <p class="pay-status <?= $chipClass ?>"><i aria-hidden="true"><?= $chipIcon ?></i><?= drade_h($chipLabel) ?></p>
 
       <?php if ($state === 'paid'): ?>
-        <p style="color:#b9bab9;line-height:1.85;">This booking has already been paid. Thank you.</p>
+        <p style="color:#b9bab9;line-height:1.85;margin:0;">This booking has already been paid. Thank you.</p>
       <?php elseif ($state === 'awaiting'): ?>
-        <p style="color:#b9bab9;line-height:1.85;">Your booking is awaiting confirmation. Our team will contact you with availability and pricing. You will be able to pay once it is confirmed.</p>
+        <p style="color:#b9bab9;line-height:1.85;margin:0;">Your booking is awaiting confirmation. Our team will contact you with availability and pricing. You will be able to pay once it is confirmed.</p>
       <?php elseif ($state === 'notfound'): ?>
-        <p style="color:#b9bab9;line-height:1.85;">We could not find a booking with that reference. Please check the link in your email, or contact us and we will help.</p>
+        <p style="color:#b9bab9;line-height:1.85;margin:0;">We could not find a booking with that reference. Please check the link in your email, or contact us and we will help.</p>
       <?php elseif ($state === 'invalid'): ?>
-        <p style="color:#b9bab9;line-height:1.85;">This payment link is incomplete. Please use the link provided in your booking email, or contact us.</p>
+        <p style="color:#b9bab9;line-height:1.85;margin:0;">This payment link is incomplete. Please use the link provided in your booking email, or contact us.</p>
       <?php else: ?>
-        <p style="color:#b9bab9;line-height:1.85;"><?= drade_h($errorMsg !== '' ? $errorMsg : 'We could not start the payment right now. Please try again later.') ?></p>
+        <p style="color:#b9bab9;line-height:1.85;margin:0;"><?= drade_h($errorMsg !== '' ? $errorMsg : 'We could not start the payment right now. Please try again later.') ?></p>
       <?php endif; ?>
 
       <?php if ($booking && $state !== 'invalid' && $state !== 'notfound'): ?>
-      <div style="border:1px solid var(--line);padding:22px;margin:26px 0;background:#111317;">
-        <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;"><span style="color:#8e9197;">Reference</span><strong><?= drade_h($reference) ?></strong></div>
+      <!-- Shared summary card -->
+      <div class="pay-panel">
+        <div class="pay-row"><span>Reference</span><strong><?= drade_h($reference) ?></strong></div>
         <?php if ($venueName !== ''): ?>
-        <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;"><span style="color:#8e9197;">Space</span><strong><?= drade_h($venueName) ?></strong></div>
+        <div class="pay-row"><span>Space</span><strong><?= drade_h($venueName) ?></strong></div>
         <?php endif; ?>
         <?php if ($dateTime !== ''): ?>
-        <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;"><span style="color:#8e9197;">When</span><strong><?= drade_h($dateTime) ?></strong></div>
+        <div class="pay-row"><span>When</span><strong><?= $dateLabel ?></strong></div>
         <?php endif; ?>
         <?php if ($amountLabel !== '' && (int) $booking['amount_kobo'] > 0): ?>
-        <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;"><span style="color:#8e9197;">Amount</span><strong><?= drade_h($amountLabel) ?></strong></div>
+        <div class="pay-row pay-amount"><span>Amount</span><strong><?= drade_h($amountLabel) ?></strong></div>
         <?php endif; ?>
       </div>
       <?php endif; ?>
 
       <?php if ($state === 'paid'): ?>
-        <p><a class="button button-gold" href="booking-thank-you.php?ref=<?= drade_h(rawurlencode($reference)) ?>">View booking details <span aria-hidden="true">&#8599;</span></a></p>
+        <p class="pay-actions"><a class="button button-gold" href="booking-thank-you.php?ref=<?= drade_h(rawurlencode($reference)) ?>">View booking details <span aria-hidden="true">&#8599;</span></a></p>
       <?php elseif ($state === 'ready'): ?>
-        <p><a class="button button-gold" href="<?= drade_h($url ?? '#') ?>">Continue to payment <span aria-hidden="true">&#8599;</span></a></p>
+        <p class="pay-actions"><a class="button button-gold" href="<?= drade_h($url ?? '#') ?>">Continue to payment <span aria-hidden="true">&#8599;</span></a></p>
       <?php endif; ?>
 
       <?php if ($whatsappLink !== '' && $state !== 'invalid'): ?>
-        <p style="margin-top:18px;"><a class="underline-link" href="<?= drade_h($whatsappLink) ?>" target="_blank" rel="noopener">Chat with us on WhatsApp &#8599;</a></p>
+        <p class="pay-note"><i aria-hidden="true">&#128172;</i><span>Questions about this booking? <a class="underline-link" style="font-size:inherit" href="<?= drade_h($whatsappLink) ?>" target="_blank" rel="noopener">Chat with us on WhatsApp &#8599;</a></span></p>
       <?php endif; ?>
-      <p style="margin-top:14px;"><a class="underline-link" href="booking-thank-you.php?ref=<?= drade_h(rawurlencode($reference)) ?>">Booking status &#8599;</a> &nbsp; <a class="underline-link" href="index.html">Return home &#8599;</a></p>
+      <p class="pay-note"><i aria-hidden="true">&#128274;</i><span>Payments are processed securely by Paystack. Your card details are never seen or stored by us.</span></p>
+      <div class="pay-actions">
+        <a class="underline-link" href="booking-thank-you.php?ref=<?= drade_h(rawurlencode($reference)) ?>">Booking status &#8599;</a>
+        <a class="underline-link" href="index.html">Return home &#8599;</a>
+      </div>
     </div>
   </section>
 </main>

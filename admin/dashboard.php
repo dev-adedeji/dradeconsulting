@@ -217,22 +217,19 @@ require __DIR__ . '/partials/header.php';
 </form>
 
 <?php if ($bookings === []): ?>
+  <!-- Clearer empty state with a hint -->
   <div class="empty">
-    No bookings match the current filters.
+    <i aria-hidden="true">&#9671;</i>
+    <strong>No bookings match the current filters.</strong>
+    <span>Try clearing the search, choosing another status tab, or widening the date range.</span>
   </div>
 <?php else: ?>
   <div class="records">
     <?php foreach ($bookings as $booking): ?>
       <?php
         $bStatus = (string) ($booking['status'] ?? 'new');
+        // Every status now has its own pill style in admin.css.
         $pillClass = 'status-' . $bStatus;
-        if ($bStatus === 'paid') {
-            // No .status-paid rule exists in admin.css; reuse confirmed's green.
-            $pillClass = 'status-confirmed';
-        } elseif ($bStatus === 'cancelled' || $bStatus === 'refunded') {
-            // No dedicated rule; reuse declined's red treatment.
-            $pillClass = 'status-declined';
-        }
       ?>
       <a class="record" href="booking.php?id=<?= drade_h((string) (int) ($booking['id'] ?? 0)) ?>">
         <div class="record-heading">

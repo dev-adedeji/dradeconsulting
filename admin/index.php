@@ -91,7 +91,7 @@ $csrfField = drade_csrf_field();
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title><?= $adminExists ? 'Admin login' : 'Admin setup' ?> &middot; Drade Consulting</title>
-<link rel="stylesheet" href="../assets/admin.css">
+<!-- Perf: cache-bust admin.css --><link rel="stylesheet" href="../assets/admin.css?v=2">
 </head>
 <body>
 <header class="admin-header">

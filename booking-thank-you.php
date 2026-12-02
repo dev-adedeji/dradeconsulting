@@ -56,6 +56,21 @@ if ($waEnabled && $waNumber !== '') {
     $waText = rawurlencode('Hello Drade Consulting, I have a question about my booking ' . $reference . '.');
     $whatsappLink = 'https://wa.me/' . $waNumber . '?text=' . $waText;
 }
+
+// Presentation only: status chip + friendlier date label for the summary card.
+$chipClass = 'neutral';
+$chipIcon  = '&#9432;';
+$chipLabel = $booking ? ucfirst($status) : 'No booking';
+if ($isPaid)         { $chipClass = 'paid';     $chipIcon = '&#10003;'; $chipLabel = 'Paid'; }
+elseif ($isConfirmed){ $chipClass = 'awaiting'; $chipIcon = '&#9201;';  $chipLabel = 'Confirmed'; }
+
+$dateLabel = '';
+if ($booking) {
+    $ts = strtotime((string) $booking['booking_date']);
+    $datePrefix = $ts !== false ? date('D, j M Y', $ts) : (string) $booking['booking_date'];
+    $dateLabel = drade_h($datePrefix) . ' &middot; ' . drade_h(substr((string) $booking['start_time'], 0, 5))
+               . ' &ndash; ' . drade_h(substr((string) $booking['end_time'], 0, 5));
+}
 ?>
 <!DOCTYPE html>
 <html lang="en-NG">
@@ -66,7 +81,8 @@ if ($waEnabled && $waNumber !== '') {
 <meta name="theme-color" content="#080a0c" />
 <title>Booking confirmation &mdash; Drade Consulting</title>
 <link rel="icon" type="image/jpeg" href="assets/images/drade-logo.jpeg" />
-<link rel="stylesheet" href="assets/site.css?v=1" />
+<!-- Perf: cache-bust after booking UI refresh -->
+<link rel="stylesheet" href="assets/site.css?v=2" />
 </head>
 <body>
 <header class="site-header" id="top">
@@ -79,37 +95,42 @@ if ($waEnabled && $waNumber !== '') {
   <section class="section" style="padding-top:70px;">
     <div class="container" style="max-width:680px;">
       <span class="section-kicker">BOOKING</span>
-      <h1 style="font-size:clamp(28px,5vw,42px);letter-spacing:-.05em;margin:16px 0 20px;"><?= $isPaid ? 'Payment confirmed' : 'Thank you' ?></h1>
-      <p style="color:#b9bab9;line-height:1.85;"><?= drade_h($message) ?></p>
+      <h1 style="font-size:clamp(28px,5vw,42px);letter-spacing:-.05em;margin:16px 0 18px;"><?= $isPaid ? 'Payment confirmed' : 'Thank you' ?></h1>
+      <p class="pay-status <?= $chipClass ?>"><i aria-hidden="true"><?= $chipIcon ?></i><?= drade_h($chipLabel) ?></p>
+      <p style="color:#b9bab9;line-height:1.85;margin:0;"><?= drade_h($message) ?></p>
 
       <?php if ($booking): ?>
-      <div style="border:1px solid var(--line);padding:22px;margin:26px 0;background:#111317;">
-        <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;"><span style="color:#8e9197;">Reference</span><strong><?= drade_h($reference) ?></strong></div>
+      <!-- Shared summary card -->
+      <div class="pay-panel">
+        <div class="pay-row"><span>Reference</span><strong><?= drade_h($reference) ?></strong></div>
         <?php if ($venueName !== ''): ?>
-        <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;"><span style="color:#8e9197;">Space</span><strong><?= drade_h($venueName) ?></strong></div>
+        <div class="pay-row"><span>Space</span><strong><?= drade_h($venueName) ?></strong></div>
         <?php endif; ?>
         <?php if ($dateTime !== ''): ?>
-        <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;"><span style="color:#8e9197;">When</span><strong><?= drade_h($dateTime) ?></strong></div>
+        <div class="pay-row"><span>When</span><strong><?= $dateLabel ?></strong></div>
         <?php endif; ?>
         <?php if ($amountLabel !== ''): ?>
-        <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;"><span style="color:#8e9197;">Amount</span><strong><?= drade_h($amountLabel) ?></strong></div>
+        <div class="pay-row pay-amount"><span>Amount</span><strong><?= drade_h($amountLabel) ?></strong></div>
         <?php endif; ?>
-        <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;"><span style="color:#8e9197;">Status</span><strong><?= drade_h(ucfirst($status)) ?></strong></div>
+        <div class="pay-row"><span>Status</span><strong><?= drade_h(ucfirst($status)) ?></strong></div>
       </div>
       <?php elseif ($reference !== ''): ?>
-        <p style="color:#b9bab9;">Reference: <strong><?= drade_h($reference) ?></strong></p>
+        <div class="pay-panel"><div class="pay-row"><span>Reference</span><strong><?= drade_h($reference) ?></strong></div></div>
       <?php else: ?>
         <p style="color:#b9bab9;">No booking reference was provided.</p>
       <?php endif; ?>
 
       <?php if ($isConfirmed && !$isPaid && $amountKobo > 0): ?>
-        <p><a class="button button-gold" href="pay.php?ref=<?= drade_h(rawurlencode($reference)) ?>">Pay now <span aria-hidden="true">&#8599;</span></a></p>
+        <p class="pay-actions" style="margin-top:0;"><a class="button button-gold" href="pay.php?ref=<?= drade_h(rawurlencode($reference)) ?>">Pay now <span aria-hidden="true">&#8599;</span></a></p>
       <?php endif; ?>
 
-      <?php if ($whatsappLink !== ''): ?>
-        <p style="margin-top:18px;"><a class="underline-link" href="<?= drade_h($whatsappLink) ?>" target="_blank" rel="noopener">Chat with us on WhatsApp &#8599;</a></p>
-      <?php endif; ?>
-      <p style="margin-top:14px;"><a class="underline-link" href="index.html">Return home &#8599;</a></p>
+      <div class="pay-actions">
+        <?php if ($whatsappLink !== ''): ?>
+          <a class="underline-link" href="<?= drade_h($whatsappLink) ?>" target="_blank" rel="noopener">Chat with us on WhatsApp &#8599;</a>
+        <?php endif; ?>
+        <a class="underline-link" href="index.html">Return home &#8599;</a>
+      </div>
+      <p class="pay-note"><i aria-hidden="true">&#128274;</i><span>Payments are processed securely by Paystack. Your card details are never seen or stored by us.</span></p>
     </div>
   </section>
 </main>
