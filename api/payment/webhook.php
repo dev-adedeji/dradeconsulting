@@ -155,6 +155,10 @@ try {
             ':id'          => (int) $booking['id'],
         ]);
 
+        // Log the paid flip and raise an admin notification; both fail safe.
+        drade_log_activity((int) $booking['id'], null, 'paid', drade_money_display($amount) . ' · ' . $reference);
+        drade_notify('booking_paid', 'Payment received', $reference, (int) $booking['id']);
+
         // Confirmation email (guarded; must not break the webhook).
         try {
             $to = (string) ($booking['customer_email'] ?? '');

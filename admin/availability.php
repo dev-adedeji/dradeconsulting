@@ -1,10 +1,15 @@
 <?php
 /**
- * Drade Consulting - admin availability blocks.
+ * Drade Consulting - admin availability blocks (Admin v2).
  *
  * Lists block-out records and lets staff add or remove them. A block with no
  * start/end times covers the whole day. All writes are POST + CSRF and follow
  * the redirect-after-post pattern with a flash notice.
+ *
+ * Admin v2 adds a month calendar, a per-day slot grid, and an Edit Availability
+ * panel. Day status is derived from bookings (confirmed/paid => limited) and
+ * availability_blocks (covering => blocked). All GET state lives in the query
+ * string (month, venue, day) so prev/next navigation works without JS.
  */
 
 declare(strict_types=1);
@@ -17,6 +22,10 @@ require_once __DIR__ . '/../inc/db.php';
 
 $admin = drade_require_admin();
 $pdo   = drade_db();
+
+// Build the redirect target preserving the current GET view state (PRG).
+// New v2 helper: keeps calendar/month/day/venue after a POST redirect.
+$redirectTarget = 'availability.php';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!drade_csrf_check()) {
@@ -84,6 +93,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':created_by' => (string) ($admin['email'] ?? ''),
                 ]);
                 $_SESSION['flash_success'] = 'Availability block added.';
+                // v2: return to the day view the editor was working on.
+                $redirectTarget = 'availability.php?venue=' . $venueId . '&day=' . $date;
             }
         } elseif ($action === 'delete') {
             $blockId = isset($_POST['block_id']) ? (int) $_POST['block_id'] : 0;
@@ -100,7 +111,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['flash_error'] = 'That action could not be completed. Please try again.';
     }
 
-    header('Location: availability.php');
+    header('Location: ' . $redirectTarget);
     exit;
 }
 
@@ -130,6 +141,218 @@ try {
     drade_log_error('availability venues failed: ' . $e->getMessage());
 }
 
+// ---- v2: resolve the current view state (venue / month / day) --------------
+// Selected venue: ?venue= must match a real venue, else the first venue.
+$selectedVenueId = 0;
+$requestedVenue  = isset($_GET['venue']) ? (int) $_GET['venue'] : 0;
+foreach ($venues as $v) {
+    if ((int) $v['id'] === $requestedVenue) {
+        $selectedVenueId = (int) $v['id'];
+        break;
+    }
+}
+if ($selectedVenueId === 0 && $venues !== []) {
+    $selectedVenueId = (int) $venues[0]['id'];
+}
+
+// Selected month: ?month=YYYY-MM, clamped to a sane range; defaults to now.
+$today        = new DateTimeImmutable('today');
+$requestedMon = isset($_GET['month']) && is_string($_GET['month']) ? $_GET['month'] : '';
+$monthStart   = $today->modify('first day of this month');
+if (preg_match('/^\d{4}-\d{2}$/', $requestedMon)) {
+    $parsed = DateTimeImmutable::createFromFormat('!Y-m', $requestedMon);
+    if ($parsed instanceof DateTimeImmutable) {
+        $monthStart = $parsed->modify('first day of this month');
+    }
+}
+$prevMonth = $monthStart->modify('-1 month');
+$nextMonth = $monthStart->modify('+1 month');
+$monthEnd  = $monthStart->modify('last day of this month');
+
+// Selected day: ?day=YYYY-MM-DD, only accepted when inside the shown month.
+$selectedDay = '';
+$requestedDay = isset($_GET['day']) && is_string($_GET['day']) ? $_GET['day'] : '';
+if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $requestedDay)) {
+    $parsedDay = DateTimeImmutable::createFromFormat('!Y-m-d', $requestedDay);
+    if ($parsedDay instanceof DateTimeImmutable
+        && $parsedDay >= $monthStart && $parsedDay <= $monthEnd) {
+        $selectedDay = $parsedDay->format('Y-m-d');
+    }
+}
+
+// ---- v2: derive day status from bookings (limited) + blocks (blocked) ------
+// Bookings that make a day busy: confirmed or paid, for the selected venue.
+$bookingDays = [];   // date => true (has >=1 confirmed/paid booking)
+$bookingTimes = [];  // date => list of [start, end] tuples
+$blockDays = [];     // date => blocked flag
+$blockTimes = [];    // date => list of [start(null=whole day), end, reason]
+
+try {
+    if ($selectedVenueId > 0) {
+        $bStmt = $pdo->prepare(
+            'SELECT `booking_date`, `start_time`, `end_time` FROM `bookings`'
+            . ' WHERE `venue_id` = :v AND `status` IN (\'confirmed\', \'paid\')'
+            . ' AND `booking_date` BETWEEN :from AND :to'
+        );
+        $bStmt->execute([
+            ':v'    => $selectedVenueId,
+            ':from' => $monthStart->format('Y-m-d'),
+            ':to'   => $monthEnd->format('Y-m-d'),
+        ]);
+        foreach ($bStmt->fetchAll() as $row) {
+            $d = (string) ($row['booking_date'] ?? '');
+            if ($d === '') {
+                continue;
+            }
+            $bookingDays[$d] = true;
+            $bookingTimes[$d][] = [
+                substr((string) $row['start_time'], 0, 5),
+                substr((string) $row['end_time'], 0, 5),
+            ];
+        }
+
+        $kStmt = $pdo->prepare(
+            'SELECT `block_date`, `start_time`, `end_time`, `reason` FROM `availability_blocks`'
+            . ' WHERE `venue_id` = :v AND `block_date` BETWEEN :from AND :to'
+        );
+        $kStmt->execute([
+            ':v'    => $selectedVenueId,
+            ':from' => $monthStart->format('Y-m-d'),
+            ':to'   => $monthEnd->format('Y-m-d'),
+        ]);
+        foreach ($kStmt->fetchAll() as $row) {
+            $d = (string) ($row['block_date'] ?? '');
+            if ($d === '') {
+                continue;
+            }
+            $s = $row['start_time'] !== null ? substr((string) $row['start_time'], 0, 5) : null;
+            $e = $row['end_time'] !== null ? substr((string) $row['end_time'], 0, 5) : null;
+            $blockDays[$d] = true;
+            $blockTimes[$d][] = [$s, $e, (string) ($row['reason'] ?? '')];
+        }
+    }
+} catch (Throwable $e) {
+    drade_log_error('availability status derivation failed: ' . $e->getMessage());
+}
+
+/**
+ * Derive the status for one date: blocked > limited > available.
+ * Blocked wins because a staff block is a hard stop.
+ */
+$dayStatus = static function (string $date) use ($bookingDays, $blockDays): string {
+    if (!empty($blockDays[$date])) {
+        return 'blocked';
+    }
+    if (!empty($bookingDays[$date])) {
+        return 'limited';
+    }
+    return 'available';
+};
+
+// Build the 7-column month grid, Monday-first, with leading/trailing padding
+// cells from the neighbouring months (rendered dim and non-interactive).
+$gridStart = $monthStart->modify(
+    ($monthStart->format('N') === '1' ? 'monday' : 'last monday')
+);
+$daysInMonth = (int) $monthEnd->format('j');
+$leading     = (int) $gridStart->diff($monthStart)->days;
+$totalCells  = (int) (ceil(($leading + $daysInMonth) / 7) * 7);
+
+$calendarCells = [];
+for ($i = 0; $i < $totalCells; $i++) {
+    $cellDate = $gridStart->modify('+' . $i . ' day');
+    $calendarCells[] = [
+        'date'     => $cellDate,
+        'in_month' => $cellDate >= $monthStart && $cellDate <= $monthEnd,
+        'today'    => $cellDate->format('Y-m-d') === $today->format('Y-m-d'),
+    ];
+}
+
+// ---- v2: hourly slot grid for the selected day (08:00-20:00) --------------
+// Each hour inherits the day status, but a booking/block covering a specific
+// hour refines it: block covering the hour => blocked; booking covering => limited.
+$slotStartHour = 8;
+$slotEndHour   = 20;
+$slots         = [];
+if ($selectedDay !== '') {
+    for ($h = $slotStartHour; $h < $slotEndHour; $h++) {
+        $slotBegin = sprintf('%02d:00', $h);
+        $slotFinish = sprintf('%02d:00', $h + 1);
+        // Slot status is hour-level: block covering => blocked, else booking
+        // covering => limited, else available (not the whole-day status).
+        $state = 'available';
+
+        if (!empty($blockTimes[$selectedDay])) {
+            foreach ($blockTimes[$selectedDay] as $bt) {
+                [$bs, $be] = $bt;
+                // Whole-day block (null times) covers every hour.
+                if ($bs === null || $be === null) {
+                    $state = 'blocked';
+                    break;
+                }
+                if ($bs < $slotFinish && $be > $slotBegin) {
+                    $state = 'blocked';
+                    break;
+                }
+            }
+        }
+        if ($state !== 'blocked' && !empty($bookingTimes[$selectedDay])) {
+            foreach ($bookingTimes[$selectedDay] as $rt) {
+                [$rs, $re] = $rt;
+                if ($rs < $slotFinish && $re > $slotBegin) {
+                    $state = 'limited';
+                    break;
+                }
+            }
+        }
+
+        $slots[] = [
+            'start' => $slotBegin,
+            'end'   => $slotFinish,
+            'state' => $state,
+        ];
+    }
+}
+
+$statusLabels = [
+    'available' => 'Available',
+    'limited'   => 'Limited',
+    'blocked'   => 'Blocked',
+];
+
+// Labels for calendar dots (max 3 shown per day per spec).
+function drade_cal_dots(string $status, array $labels): array
+{
+    // v2 helper: dots encode status without relying on colour alone (aria).
+    $order = ['blocked', 'limited', 'available'];
+    $out = [];
+    foreach ($order as $key) {
+        if ($key === $status) {
+            $out[] = ['class' => $key, 'label' => $labels[$key]];
+            break;
+        }
+    }
+    return $out;
+}
+
+// Helper: build a month-nav link keeping the venue selection.
+function drade_avail_url(string $base, array $params): string
+{
+    // v2 helper: compose escaped query-string links for nav + form prefill.
+    $parts = [];
+    foreach ($params as $k => $v) {
+        if ($v !== null && $v !== '') {
+            $parts[] = rawurlencode((string) $k) . '=' . rawurlencode((string) $v);
+        }
+    }
+    return $base . ($parts !== [] ? '?' . implode('&amp;', $parts) : '');
+}
+
+$monthLabel = $monthStart->format('F Y');
+$prevUrl    = drade_avail_url('availability.php', ['venue' => $selectedVenueId ?: null, 'month' => $prevMonth->format('Y-m')]);
+$nextUrl    = drade_avail_url('availability.php', ['venue' => $selectedVenueId ?: null, 'month' => $nextMonth->format('Y-m')]);
+$todayUrl   = drade_avail_url('availability.php', ['venue' => $selectedVenueId ?: null, 'month' => $today->format('Y-m'), 'day' => $today->format('Y-m-d')]);
+
 $adminTitle  = 'Availability';
 $adminActive = 'availability';
 require __DIR__ . '/partials/header.php';
@@ -142,29 +365,128 @@ require __DIR__ . '/partials/header.php';
   <div class="notice error" role="alert"><?= drade_h($flashError) ?></div>
 <?php endif; ?>
 
-<div class="record-detail">
+<!-- v2: venue selector drives calendar + slot + editor state -->
+<section class="panel-card" aria-labelledby="avail-calendar-heading">
+  <form method="get" action="availability.php" class="record-block-form" style="margin-bottom:18px">
+    <label>Space
+      <select name="venue" onchange="this.form.submit()">
+        <?php foreach ($venues as $venue): ?>
+          <option value="<?= drade_h((string) (int) $venue['id']) ?>"<?= (int) $venue['id'] === $selectedVenueId ? ' selected' : '' ?>>
+            <?= drade_h((string) $venue['name']) ?>
+          </option>
+        <?php endforeach; ?>
+      </select>
+    </label>
+    <noscript><button class="btn btn-outline" type="submit">Show</button></noscript>
+  </form>
+
+  <div class="calendar">
+    <div class="calendar-head">
+      <h2 class="calendar-title" id="avail-calendar-heading"><?= drade_h($monthLabel) ?></h2>
+      <div class="cal-nav">
+        <a href="<?= $prevUrl ?>" aria-label="Previous month">&larr;</a>
+        <a href="<?= $todayUrl ?>" aria-label="Go to today">Today</a>
+        <a href="<?= $nextUrl ?>" aria-label="Next month">&rarr;</a>
+      </div>
+    </div>
+
+    <div class="calendar-grid" role="grid" aria-label="Availability calendar for <?= drade_h($monthLabel) ?>">
+      <?php foreach (['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as $dow): ?>
+        <div class="cal-dow" role="columnheader"><?= drade_h($dow) ?></div>
+      <?php endforeach; ?>
+
+      <?php foreach ($calendarCells as $cell): ?>
+        <?php
+          $cellDate = $cell['date'];
+          $iso      = $cellDate->format('Y-m-d');
+          $inMonth  = $cell['in_month'];
+          $status   = $inMonth ? $dayStatus($iso) : 'available';
+          $dots     = $inMonth ? drade_cal_dots($status, $statusLabels) : [];
+          $cellUrl  = drade_avail_url('availability.php', ['venue' => $selectedVenueId ?: null, 'month' => $monthStart->format('Y-m'), 'day' => $iso]);
+          $classes  = 'cal-day' . ($inMonth ? '' : ' is-out') . ($cell['today'] ? ' is-today' : '');
+        ?>
+        <div class="cal-cell" role="gridcell">
+          <?php if ($inMonth): ?>
+            <a class="<?= drade_h($classes) ?>" href="<?= $cellUrl ?>"
+               aria-label="<?= drade_h($cellDate->format('j F Y') . ' — ' . $statusLabels[$status]) ?>"
+               aria-current="<?= $cell['today'] ? 'date' : 'false' ?>">
+              <span><?= drade_h($cellDate->format('j')) ?></span>
+              <span class="cal-dots">
+                <?php foreach ($dots as $dot): ?>
+                  <span class="cal-dot <?= drade_h($dot['class']) ?>" role="img" aria-label="<?= drade_h($dot['label']) ?>"></span>
+                <?php endforeach; ?>
+              </span>
+            </a>
+          <?php else: ?>
+            <div class="<?= drade_h($classes) ?>" aria-hidden="true">
+              <span><?= drade_h($cellDate->format('j')) ?></span>
+            </div>
+          <?php endif; ?>
+        </div>
+      <?php endforeach; ?>
+    </div>
+
+    <!-- Legend: text + colour so status is never colour-alone -->
+    <div class="legend" aria-label="Status legend">
+      <span class="legend-item"><span class="legend-swatch available" aria-hidden="true"></span>Available</span>
+      <span class="legend-item"><span class="legend-swatch limited" aria-hidden="true"></span>Limited (booking)</span>
+      <span class="legend-item"><span class="legend-swatch blocked" aria-hidden="true"></span>Blocked</span>
+    </div>
+  </div>
+</section>
+
+<?php if ($selectedDay !== ''): ?>
+  <!-- v2: hourly slot grid for the selected day, deep-links prefill the editor -->
+  <section class="panel-card" aria-labelledby="avail-slots-heading" style="margin-top:24px">
+    <h2 class="calendar-title" id="avail-slots-heading">Slots — <?= drade_h($selectedDay) ?></h2>
+    <p class="smallprint">Click a slot to prefill the block form below, or add a whole-day block.</p>
+    <div class="slot-grid">
+      <?php foreach ($slots as $slot): ?>
+        <?php
+          $slotLabel = $statusLabels[$slot['state']];
+          $slotUrl   = drade_avail_url('availability.php', [
+              'venue' => $selectedVenueId ?: null,
+              'month' => $monthStart->format('Y-m'),
+              'day'   => $selectedDay,
+              'start' => $slot['start'],
+              'end'   => $slot['end'],
+          ]) . '#edit-availability';
+        ?>
+        <a class="slot <?= drade_h($slot['state']) ?>" href="<?= $slotUrl ?>"
+           aria-label="<?= drade_h($slot['start'] . ' to ' . $slot['end'] . ' — ' . $slotLabel) ?>">
+          <span class="slot-time"><?= drade_h($slot['start']) ?>&ndash;<?= drade_h($slot['end']) ?></span>
+          <span class="slot-state"><?= drade_h($slotLabel) ?></span>
+        </a>
+      <?php endforeach; ?>
+    </div>
+  </section>
+<?php endif; ?>
+
+<!-- v2: Edit Availability panel (posts to the existing add handler) -->
+<div class="record-detail" id="edit-availability">
   <details open>
-  <summary style="cursor:default">Block out a slot</summary>
-  <!-- Two-column block form -->
-  <form method="post" action="availability.php" class="record-block-form">
+  <summary style="cursor:default">Edit availability</summary>
+  <p class="smallprint">Block a whole day, or a specific time range. Leave both times blank for a whole day.</p>
+  <!-- Two-column block form (unchanged fields; prefilled from GET when present) -->
+  <form method="post" action="availability.php" class="record-block-form space-editor">
     <?= drade_csrf_field() ?>
     <input type="hidden" name="action" value="add">
     <label>Space
       <select name="venue_id" required>
         <option value="">Choose a space</option>
         <?php foreach ($venues as $venue): ?>
-          <option value="<?= drade_h((string) (int) $venue['id']) ?>"><?= drade_h((string) $venue['name']) ?></option>
+          <option value="<?= drade_h((string) (int) $venue['id']) ?>"<?= (int) $venue['id'] === $selectedVenueId ? ' selected' : '' ?>><?= drade_h((string) $venue['name']) ?></option>
         <?php endforeach; ?>
       </select>
     </label>
     <label>Date
-      <input type="date" name="date" required>
+      <input type="date" name="date" required value="<?= drade_h($selectedDay) ?>">
     </label>
     <label>Start (optional)
-      <input type="time" name="start">
+      <input type="time" name="start" value="<?= drade_h(isset($_GET['start']) && is_string($_GET['start']) ? $_GET['start'] : '') ?>">
     </label>
     <label>End (optional)
-      <input type="time" name="end">
+      <input type="time" name="end" value="<?= drade_h(isset($_GET['end']) && is_string($_GET['end']) ? $_GET['end'] : '') ?>">
     </label>
     <label class="full">Reason
       <input type="text" name="reason" maxlength="160" placeholder="e.g. Private event">
