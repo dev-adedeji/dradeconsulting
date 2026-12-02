@@ -52,3 +52,4 @@ jobs:
           remote_path: '/home/vcrjuuhd/public_html/'
           sftp_only: true
           delete_remote_files: false
+          sftpArgs: "-vvv -oConnectTimeout=20 -oServerAliveInterval=10 -oServerAliveCountMax=2"
