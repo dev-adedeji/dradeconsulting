@@ -245,17 +245,40 @@ function drade_admin_login(string $email, string $password): bool
     }
 
     try {
+        // Staff accounts live in staff_users; fall back to admin_users during rollout.
         $stmt = drade_db()->prepare(
-            'SELECT `id`, `email`, `password_hash` FROM `admin_users` WHERE `email` = :e LIMIT 1'
+            'SELECT `id`, `email`, `password_hash`, `name`, `role`, `active` '
+            . 'FROM `staff_users` WHERE `email` = :e LIMIT 1'
         );
         $stmt->execute([':e' => $email]);
         $row = $stmt->fetch();
     } catch (Throwable $e) {
-        return false;
+        drade_log_error('staff_users unreadable, falling back to admin_users: ' . $e->getMessage());
+        try {
+            $stmt = drade_db()->prepare(
+                'SELECT `id`, `email`, `password_hash` FROM `admin_users` WHERE `email` = :e LIMIT 1'
+            );
+            $stmt->execute([':e' => $email]);
+            $row = $stmt->fetch();
+            if ($row !== false) {
+                $row['name']   = '';
+                $row['role']   = 'admin';
+                $row['active'] = 1;
+            }
+        } catch (Throwable $e2) {
+            return false;
+        }
     }
 
     if ($row === false || empty($row['password_hash']) || !is_string($row['password_hash'])) {
         // Unknown email is a failed attempt too; record it.
+        usleep(300000);
+        drade_login_attempt_record($email, $ip);
+        return false;
+    }
+
+    // Deactivated staff are refused exactly like a bad credential.
+    if (isset($row['active']) && (int) $row['active'] !== 1) {
         usleep(300000);
         drade_login_attempt_record($email, $ip);
         return false;
@@ -272,7 +295,7 @@ function drade_admin_login(string $email, string $password): bool
     if (password_needs_rehash($row['password_hash'], PASSWORD_DEFAULT)) {
         try {
             $newHash = password_hash($password, PASSWORD_DEFAULT);
-            $upd = drade_db()->prepare('UPDATE `admin_users` SET `password_hash` = :h WHERE `id` = :id');
+            $upd = drade_db()->prepare('UPDATE `staff_users` SET `password_hash` = :h WHERE `id` = :id');
             $upd->execute([':h' => $newHash, ':id' => (int) $row['id']]);
         } catch (Throwable $e) {
             // Non-fatal: the old hash still verifies.
@@ -284,10 +307,13 @@ function drade_admin_login(string $email, string $password): bool
 
     $_SESSION['admin_id']    = (int) $row['id'];
     $_SESSION['admin_email'] = (string) $row['email'];
+    $_SESSION['admin_name']  = (string) ($row['name'] ?? '');
+    $_SESSION['admin_role']  = (string) ($row['role'] ?? 'admin');
     $_SESSION['_last']       = time();
+    $_SESSION['_created']    = $_SESSION['_created'] ?? time();
 
     try {
-        $stmt = drade_db()->prepare('UPDATE `admin_users` SET `last_login_at` = NOW() WHERE `id` = :id');
+        $stmt = drade_db()->prepare('UPDATE `staff_users` SET `last_login_at` = NOW() WHERE `id` = :id');
         $stmt->execute([':id' => (int) $row['id']]);
     } catch (Throwable $e) {
         // Non-fatal: login already succeeded.
@@ -301,7 +327,7 @@ function drade_admin_login(string $email, string $password): bool
 /**
  * Return the logged-in admin's identity, or null.
  *
- * @return array{id:int,email:string}|null
+ * @return array{id:int,email:string,name:string,role:string}|null
  */
 function drade_admin_user(): ?array
 {
@@ -316,6 +342,8 @@ function drade_admin_user(): ?array
     return [
         'id'    => (int) $_SESSION['admin_id'],
         'email' => (string) ($_SESSION['admin_email'] ?? ''),
+        'name'  => (string) ($_SESSION['admin_name'] ?? ''),
+        'role'  => (string) ($_SESSION['admin_role'] ?? 'admin'),
     ];
 }
 
@@ -325,7 +353,7 @@ function drade_admin_user(): ?array
  * On failure the visitor is redirected to the admin login page and the script
  * terminates. The idle clock ($_SESSION['_last']) is refreshed each request.
  *
- * @return array{id:int,email:string}
+ * @return array{id:int,email:string,name:string,role:string}
  */
 function drade_require_admin(): array
 {
@@ -360,7 +388,53 @@ function drade_require_admin(): array
     return [
         'id'    => (int) $_SESSION['admin_id'],
         'email' => (string) ($_SESSION['admin_email'] ?? ''),
+        'name'  => (string) ($_SESSION['admin_name'] ?? ''),
+        'role'  => (string) ($_SESSION['admin_role'] ?? 'admin'),
     ];
+}
+
+/**
+ * Require an authenticated admin holding one of the given roles.
+ *
+ * Calls drade_require_admin() first (any authenticated staff), then enforces
+ * the role. On mismatch it emits a standalone 403 page and exits. Returns the
+ * admin identity array on success.
+ *
+ * @return array{id:int,email:string,name:string,role:string}
+ */
+function drade_require_admin_role(string ...$roles): array
+{
+    $admin = drade_require_admin();
+    $role  = (string) ($_SESSION['admin_role'] ?? 'admin');
+
+    if ($roles !== [] && !in_array($role, $roles, true)) {
+        drade_admin_forbidden();
+    }
+
+    return $admin;
+}
+
+/**
+ * Emit a minimal branded 403 page and terminate. No admin partials required so
+ * it is safe to call from any context.
+ */
+function drade_admin_forbidden(): void
+{
+    if (!headers_sent()) {
+        http_response_code(403);
+        header('Content-Type: text/html; charset=UTF-8');
+    }
+    echo '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        . '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        . '<meta name="robots" content="noindex">'
+        . '<title>Not permitted</title>'
+        . '<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;'
+        . 'font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#0f1115;color:#e8eaed}'
+        . '.box{max-width:420px;padding:2.5rem;text-align:center}'
+        . 'h1{font-size:1.4rem;margin:0 0 .5rem}p{margin:0;color:#9aa0a6;line-height:1.5}</style>'
+        . '</head><body><div class="box"><h1>Not permitted</h1>'
+        . '<p>Your account does not have access to this action.</p></div></body></html>';
+    exit;
 }
 
 /**
@@ -413,9 +487,15 @@ function drade_admin_logout(): void
 function drade_admin_exists(): bool
 {
     try {
-        $count = (int) drade_db()->query('SELECT COUNT(*) FROM `admin_users`')->fetchColumn();
+        // Prefer staff_users; count admin_users only if the new table is absent.
+        $count = (int) drade_db()->query('SELECT COUNT(*) FROM `staff_users`')->fetchColumn();
+        return $count > 0;
     } catch (Throwable $e) {
-        return false;
+        try {
+            $count = (int) drade_db()->query('SELECT COUNT(*) FROM `admin_users`')->fetchColumn();
+        } catch (Throwable $e2) {
+            return false;
+        }
     }
 
     return $count > 0;
@@ -468,11 +548,21 @@ function drade_admin_setup(string $email, string $password, string $token): bool
     try {
         $hash = password_hash($password, PASSWORD_DEFAULT);
         $stmt = drade_db()->prepare(
-            'INSERT INTO `admin_users` (`email`, `password_hash`) VALUES (:e, :h)'
+            "INSERT INTO `staff_users` (`email`, `password_hash`, `name`, `role`, `active`) "
+            . "VALUES (:e, :h, '', 'admin', 1)"
         );
         $stmt->execute([':e' => $email, ':h' => $hash]);
     } catch (Throwable $e) {
-        return false;
+        // staff_users may not exist yet; fall back to the legacy admin_users.
+        drade_log_error('admin_setup: staff_users insert failed, trying admin_users: ' . $e->getMessage());
+        try {
+            $stmt = drade_db()->prepare(
+                'INSERT INTO `admin_users` (`email`, `password_hash`) VALUES (:e, :h)'
+            );
+            $stmt->execute([':e' => $email, ':h' => $hash]);
+        } catch (Throwable $e2) {
+            return false;
+        }
     }
 
     // Success: drop this IP's setup/login attempts.
