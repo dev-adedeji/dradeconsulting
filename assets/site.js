@@ -2,21 +2,22 @@
   'use strict';
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
-  const bookingDialog = $('#bookingDialog');
+  // Retired: booking now uses reserve.php page; popup wiring kept for reference.
+  // const bookingDialog = $('#bookingDialog');
   const videoDialog = $('#videoDialog');
-  const bookingForm = $('#bookingForm');
+  // const bookingForm = $('#bookingForm');
   const contactForm = $('#contactForm');
   const toast = $('#siteToast');
   let previousFocus = null;
-  const venues = {
+  /* const venues = {
     training: { name: 'Training & Conference Hall', image: 'assets/images/training.jpg', purposes: ['Professional training','Seminar / workshop','Conference / presentation','Business meeting','Capacity-building programme','Other'] },
     workspace: { name: 'Library & Shared Workspace', image: 'assets/images/workspace.jpg', purposes: ['Remote work','Studying / reading','Freelance work','Quiet desk work','Small study group','Other'] },
     outdoor: { name: 'Outdoor Event & Garden Space', image: 'assets/images/outdoor.jpg', purposes: ['Small party / celebration','Get-together','Outdoor business meeting','Outdoor training','Networking event','Other'] }
   };
   const state = { venue: 'training' };
-  const todayString = () => { const d = new Date(); const adjusted = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return adjusted.toISOString().slice(0, 10); };
+  const todayString = () => { const d = new Date(); const adjusted = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return adjusted.toISOString().slice(0, 10); }; */
   const showToast = (message) => { toast.textContent = message; toast.hidden = false; window.setTimeout(() => toast.hidden = true, 5200); };
-  function selectVenue(key) {
+  /* function selectVenue(key) {
     if (!venues[key]) return;
     state.venue = key;
     $('#bookingSpace').value = key;
@@ -42,7 +43,7 @@
   $$('.space-option').forEach(btn => btn.addEventListener('click', () => selectVenue(btn.dataset.option)));
   $$('[data-close-booking]').forEach(el => el.addEventListener('click', closeBooking));
   bookingDialog.addEventListener('click', e => { if (e.target === bookingDialog) closeBooking(); });
-  bookingDialog.addEventListener('close', () => previousFocus?.focus?.());
+  bookingDialog.addEventListener('close', () => previousFocus?.focus?.()); */
   function watchVideo(source, title, trigger) {
     previousFocus = trigger || document.activeElement;
     const player = $('#lightboxVideo');
@@ -75,7 +76,7 @@
   function getCsrfToken() {
     const meta = $('meta[name="csrf-token"]');
     if (meta && meta.content) return Promise.resolve(meta.content);
-    const hidden = $('input[name="csrf"]', bookingForm) || $('input[name="csrf"]', contactForm);
+    const hidden = $('input[name="csrf"]', document) || $('input[name="csrf"]', contactForm);
     if (hidden && hidden.value) return Promise.resolve(hidden.value);
     if (!csrfPromise) {
       csrfPromise = fetch('api/csrf.php', { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
@@ -99,7 +100,7 @@
   }
   const formObject = (form) => { const out = {}; new FormData(form).forEach((v, k) => { out[k] = v; }); return out; };
   // Real booking submit via API.
-  bookingForm.addEventListener('submit', async e=>{
+  /* bookingForm.addEventListener('submit', async e=>{
     e.preventDefault();
     if(!bookingForm.reportValidity()) return;
     const fd=new FormData(bookingForm);
@@ -125,7 +126,7 @@
     } catch (err) {
       displayResponse('#bookingFeedback', 'Network error. Please check your connection and try again.', true);
     }
-  });
+  }); */
   // Real contact submit via API.
   contactForm.addEventListener('submit', async e=>{
     e.preventDefault();
