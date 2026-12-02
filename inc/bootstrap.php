@@ -169,16 +169,21 @@ function drade_secure_session_start(): void
         return;
     }
 
-    $params = [
-        'cookie_httponly'  => true,
-        'cookie_samesite'  => 'Lax',
-        // Site is HTTPS-only (.htaccess forces it), so always mark secure.
-        'cookie_secure'    => true,
-        'use_strict_mode'  => true,
-    ];
-
+    // Cookie + session ini must be set before session_start(); keys here are
+    // the ini names (secure/httponly/samesite), not the cookie_* aliases.
+    // Site is HTTPS-only (.htaccess forces it), so always mark secure.
     if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
-        session_set_cookie_params($params);
+        ini_set('session.use_strict_mode', '1');
+        ini_set('session.cookie_httponly', '1');
+        ini_set('session.cookie_samesite', 'Lax');
+        ini_set('session.cookie_secure', '1');
+        session_set_cookie_params([
+            'lifetime' => 0,
+            'path'     => '/',
+            'secure'   => true,
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
         session_name('DRADESESSID');
         session_start();
     }

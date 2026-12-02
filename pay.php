@@ -73,8 +73,10 @@ if ($reference === '' || !preg_match('/^[A-Za-z0-9._-]{4,80}$/', $reference)) {
                     }
                     $state = 'ready';
                 } else {
-                    $state    = 'error';
-                    $errorMsg = (string) ($init['error'] ?? 'We could not start the payment right now. Please try again later.');
+                    $state = 'error';
+                    // Log gateway detail; show a generic message to the public.
+                    drade_log_error('pay.php init failed: ' . (string) ($init['error'] ?? 'unknown'));
+                    $errorMsg = 'We could not start the payment right now. Please try again later.';
                 }
             } else {
                 // Not confirmed yet, or no price set.
