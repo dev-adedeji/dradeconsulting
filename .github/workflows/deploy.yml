@@ -40,6 +40,17 @@ jobs:
           echo "Testing SFTP endpoint..."
           nc -vz -w 10 102.203.116.18 1624
 
+      - name: Diagnose SSH connectivity
+        run: |
+          echo "Testing SSH endpoint..."
+          ssh -vvv \
+            -o BatchMode=yes \
+            -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=no \
+            -p "${{ secrets.CPANEL_PORT }}" \
+            "${{ secrets.CPANEL_USER }}@${{ secrets.CPANEL_HOST }}" \
+            exit || true
+
       - name: Upload website through SFTP
         uses: wlixcc/SFTP-Deploy-Action@v1.2.6
         with:
