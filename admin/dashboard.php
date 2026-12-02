@@ -1,6 +1,6 @@
 <?php
 /**
- * Drade Consulting - admin dashboard: booking list, stats, filters, tabs.
+ * Drade Consulting - admin dashboard: KPI row, tabs-with-counts, booking table.
  *
  * Read-only listing. Every state change happens on booking.php. All input is
  * validated against a whitelist and every query uses prepared statements with
@@ -21,7 +21,10 @@ $allowedStatuses = ['new', 'reviewing', 'confirmed', 'declined', 'paid', 'cancel
 
 // ---- Read + validate filters -----------------------------------------------
 $status = isset($_GET['status']) && is_string($_GET['status']) ? strtolower(trim($_GET['status'])) : '';
-if (!in_array($status, $allowedStatuses, true)) {
+// Tabs expose a virtual "pending" bucket that maps to two DB statuses.
+if ($status === 'pending') {
+    $status = 'pending';
+} elseif (!in_array($status, $allowedStatuses, true)) {
     $status = '';
 }
 
@@ -38,14 +41,17 @@ if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo)) {
     $dateTo = '';
 }
 
-$perPage = 20;
+$perPage = 15;
 $page    = isset($_GET['page']) ? max(1, (int) $_GET['page']) : 1;
 
 // ---- Build WHERE clause -----------------------------------------------------
 $where  = [];
 $params = [];
 
-if ($status !== '') {
+if ($status === 'pending') {
+    // Pending tab = the two "awaiting action" statuses, still fully bound.
+    $where[] = "b.`status` IN ('new','reviewing')";
+} elseif ($status !== '') {
     $where[]            = 'b.`status` = :status';
     $params[':status']  = $status;
 }
@@ -74,26 +80,95 @@ $whereSql = $where === [] ? '' : (' WHERE ' . implode(' AND ', $where));
 
 $pdo = drade_db();
 
-// ---- Counts for stats (independent of the active filter) --------------------
-$stats = ['total' => 0, 'pending' => 0, 'confirmed' => 0, 'paid' => 0];
+// ---- KPI row: last 30d vs previous 30d (single query, bound window ends) ----
+$kpi = [
+    'total_cur' => 0, 'total_prev' => 0,
+    'pending_cur' => 0, 'pending_prev' => 0,
+    'confirmed_cur' => 0, 'confirmed_prev' => 0,
+    'revenue_cur' => 0, 'revenue_prev' => 0,
+];
 try {
-    $statStmt = $pdo->query(
-        "SELECT"
-        . " COUNT(*) AS total,"
-        . " SUM(CASE WHEN `status` IN ('new','reviewing') THEN 1 ELSE 0 END) AS pending,"
-        . " SUM(CASE WHEN `status` = 'confirmed' THEN 1 ELSE 0 END) AS confirmed,"
-        . " SUM(CASE WHEN `status` = 'paid' THEN 1 ELSE 0 END) AS paid"
-        . " FROM `bookings`"
+    // Windows computed in PHP (Africa/Lagos app tz), bound as Y-m-d H:i:s.
+    $aFrom = (new DateTimeImmutable('today', new DateTimeZone('Africa/Lagos')))
+        ->modify('-29 days')->format('Y-m-d 00:00:00');
+    $aTo   = (new DateTimeImmutable('tomorrow', new DateTimeZone('Africa/Lagos')))
+        ->format('Y-m-d 00:00:00');
+    $bFrom = (new DateTimeImmutable('today', new DateTimeZone('Africa/Lagos')))
+        ->modify('-59 days')->format('Y-m-d 00:00:00');
+    $bTo   = $aFrom;
+
+    $kpiStmt = $pdo->prepare(
+        'SELECT'
+        . ' SUM(CASE WHEN `created_at` >= :a_from_1 AND `created_at` < :a_to_1 THEN 1 ELSE 0 END) AS total_cur,'
+        . ' SUM(CASE WHEN `created_at` >= :b_from_1 AND `created_at` < :b_to_1 THEN 1 ELSE 0 END) AS total_prev,'
+        . " SUM(CASE WHEN `created_at` >= :a_from_2 AND `created_at` < :a_to_2 AND `status` IN ('new','reviewing') THEN 1 ELSE 0 END) AS pending_cur,"
+        . " SUM(CASE WHEN `created_at` >= :b_from_2 AND `created_at` < :b_to_2 AND `status` IN ('new','reviewing') THEN 1 ELSE 0 END) AS pending_prev,"
+        . " SUM(CASE WHEN `created_at` >= :a_from_3 AND `created_at` < :a_to_3 AND `status` = 'confirmed' THEN 1 ELSE 0 END) AS confirmed_cur,"
+        . " SUM(CASE WHEN `created_at` >= :b_from_3 AND `created_at` < :b_to_3 AND `status` = 'confirmed' THEN 1 ELSE 0 END) AS confirmed_prev,"
+        . " SUM(CASE WHEN `created_at` >= :a_from_4 AND `created_at` < :a_to_4 AND `status` = 'paid' THEN `amount_kobo` ELSE 0 END) AS revenue_cur,"
+        . " SUM(CASE WHEN `created_at` >= :b_from_4 AND `created_at` < :b_to_4 AND `status` = 'paid' THEN `amount_kobo` ELSE 0 END) AS revenue_prev"
+        . ' FROM `bookings`'
     );
-    $statRow = $statStmt->fetch();
-    if (is_array($statRow)) {
-        $stats['total']     = (int) ($statRow['total'] ?? 0);
-        $stats['pending']   = (int) ($statRow['pending'] ?? 0);
-        $stats['confirmed'] = (int) ($statRow['confirmed'] ?? 0);
-        $stats['paid']      = (int) ($statRow['paid'] ?? 0);
+    $kpiStmt->execute([
+        ':a_from_1' => $aFrom, ':a_to_1' => $aTo, ':b_from_1' => $bFrom, ':b_to_1' => $bTo,
+        ':a_from_2' => $aFrom, ':a_to_2' => $aTo, ':b_from_2' => $bFrom, ':b_to_2' => $bTo,
+        ':a_from_3' => $aFrom, ':a_to_3' => $aTo, ':b_from_3' => $bFrom, ':b_to_3' => $bTo,
+        ':a_from_4' => $aFrom, ':a_to_4' => $aTo, ':b_from_4' => $bFrom, ':b_to_4' => $bTo,
+    ]);
+    $kpiRow = $kpiStmt->fetch();
+    if (is_array($kpiRow)) {
+        foreach (array_keys($kpi) as $k) {
+            $kpi[$k] = (int) ($kpiRow[$k] ?? 0);
+        }
     }
 } catch (Throwable $e) {
-    drade_log_error('dashboard stats failed: ' . $e->getMessage());
+    drade_log_error('dashboard kpi failed: ' . $e->getMessage());
+}
+
+/** Delta indicator: integer % vs prev, or "New" when the baseline is zero. */
+$kpiDelta = static function (int $cur, int $prev): array {
+    if ($prev > 0) {
+        $pct = (int) round(($cur - $prev) / $prev * 100);
+        $dir = $pct > 0 ? 'up' : ($pct < 0 ? 'down' : 'flat');
+        $arrow = $pct > 0 ? "\u{2191}" : ($pct < 0 ? "\u{2193}" : "\u{2192}");
+        return ['dir' => $dir, 'text' => $arrow . ' ' . abs($pct) . '%', 'period' => 'vs prev 30d'];
+    }
+    return ['dir' => 'flat', 'text' => 'New', 'period' => 'vs prev 30d'];
+};
+
+$kpiTotalDelta     = $kpiDelta($kpi['total_cur'], $kpi['total_prev']);
+$kpiPendingDelta   = $kpiDelta($kpi['pending_cur'], $kpi['pending_prev']);
+$kpiConfirmedDelta = $kpiDelta($kpi['confirmed_cur'], $kpi['confirmed_prev']);
+$kpiRevenueDelta   = $kpiDelta($kpi['revenue_cur'], $kpi['revenue_prev']);
+
+// ---- Tab counts (whole table, independent of the active filter) -------------
+$tabCounts = [
+    'all' => 0, 'pending' => 0, 'confirmed' => 0, 'paid' => 0,
+    'cancelled' => 0, 'refunded' => 0, 'declined' => 0,
+];
+try {
+    $tabStmt = $pdo->query(
+        'SELECT COUNT(*) AS all_c,'
+        . " SUM(`status` IN ('new','reviewing')) AS pending_c,"
+        . " SUM(`status`='confirmed') AS confirmed_c,"
+        . " SUM(`status`='paid') AS paid_c,"
+        . " SUM(`status`='cancelled') AS cancelled_c,"
+        . " SUM(`status`='refunded') AS refunded_c,"
+        . " SUM(`status`='declined') AS declined_c"
+        . ' FROM `bookings`'
+    );
+    $tabRow = $tabStmt->fetch();
+    if (is_array($tabRow)) {
+        $tabCounts['all']       = (int) ($tabRow['all_c'] ?? 0);
+        $tabCounts['pending']   = (int) ($tabRow['pending_c'] ?? 0);
+        $tabCounts['confirmed'] = (int) ($tabRow['confirmed_c'] ?? 0);
+        $tabCounts['paid']      = (int) ($tabRow['paid_c'] ?? 0);
+        $tabCounts['cancelled'] = (int) ($tabRow['cancelled_c'] ?? 0);
+        $tabCounts['refunded']  = (int) ($tabRow['refunded_c'] ?? 0);
+        $tabCounts['declined']  = (int) ($tabRow['declined_c'] ?? 0);
+    }
+} catch (Throwable $e) {
+    drade_log_error('dashboard tab counts failed: ' . $e->getMessage());
 }
 
 // ---- Total for pagination ---------------------------------------------------
@@ -158,34 +233,59 @@ $buildQuery = static function (array $overrides = []) use ($status, $q, $venueId
     return $merged === [] ? '' : ('?' . http_build_query($merged));
 };
 
+// Tabs mirror the design spec order; "pending" is the two-status bucket.
 $tabs = [
-    ''          => 'All',
-    'new'       => 'New',
-    'reviewing' => 'Reviewing',
-    'confirmed' => 'Confirmed',
-    'paid'      => 'Paid',
-    'declined'  => 'Declined',
-    'cancelled' => 'Cancelled',
-    'refunded'  => 'Refunded',
+    ''          => ['label' => 'All',       'count' => $tabCounts['all']],
+    'pending'   => ['label' => 'Pending',   'count' => $tabCounts['pending']],
+    'confirmed' => ['label' => 'Confirmed', 'count' => $tabCounts['confirmed']],
+    'paid'      => ['label' => 'Paid',      'count' => $tabCounts['paid']],
+    'cancelled' => ['label' => 'Cancelled', 'count' => $tabCounts['cancelled']],
+    'refunded'  => ['label' => 'Refunded',  'count' => $tabCounts['refunded']],
+    'declined'  => ['label' => 'Declined',  'count' => $tabCounts['declined']],
 ];
+
+$showingFrom = $totalRows === 0 ? 0 : $offset + 1;
+$showingTo   = $offset + count($bookings);
 
 $adminTitle  = 'Bookings';
 $adminActive = 'dashboard';
 require __DIR__ . '/partials/header.php';
 ?>
 
-<div class="stats">
-  <div><b><?= drade_h((string) $stats['total']) ?></b><span>Total bookings</span></div>
-  <div><b><?= drade_h((string) $stats['pending']) ?></b><span>Awaiting review</span></div>
-  <div><b><?= drade_h((string) $stats['confirmed']) ?></b><span>Confirmed</span></div>
-  <div><b><?= drade_h((string) $stats['paid']) ?></b><span>Paid</span></div>
-</div>
+<section class="kpis" aria-label="Key metrics">
+  <article class="kpi">
+    <span class="kpi-icon"><?= drade_icon('bookings', 20) ?></span>
+    <span class="kpi-value"><?= drade_h((string) $kpi['total_cur']) ?></span>
+    <span class="kpi-label">Bookings &middot; 30d</span>
+    <span class="delta <?= drade_h($kpiTotalDelta['dir']) ?>"><?= drade_h($kpiTotalDelta['text']) ?><span class="delta-period"><?= drade_h($kpiTotalDelta['period']) ?></span></span>
+  </article>
+  <article class="kpi">
+    <span class="kpi-icon"><?= drade_icon('calendar', 20) ?></span>
+    <span class="kpi-value"><?= drade_h((string) $kpi['pending_cur']) ?></span>
+    <span class="kpi-label">Pending &middot; 30d</span>
+    <span class="delta <?= drade_h($kpiPendingDelta['dir']) ?>"><?= drade_h($kpiPendingDelta['text']) ?><span class="delta-period"><?= drade_h($kpiPendingDelta['period']) ?></span></span>
+  </article>
+  <article class="kpi">
+    <span class="kpi-icon"><?= drade_icon('check', 20) ?></span>
+    <span class="kpi-value"><?= drade_h((string) $kpi['confirmed_cur']) ?></span>
+    <span class="kpi-label">Confirmed &middot; 30d</span>
+    <span class="delta <?= drade_h($kpiConfirmedDelta['dir']) ?>"><?= drade_h($kpiConfirmedDelta['text']) ?><span class="delta-period"><?= drade_h($kpiConfirmedDelta['period']) ?></span></span>
+  </article>
+  <article class="kpi">
+    <span class="kpi-icon"><?= drade_icon('money', 20) ?></span>
+    <span class="kpi-value"><?= drade_h(drade_money_display($kpi['revenue_cur'])) ?></span>
+    <span class="kpi-label">Paid revenue &middot; 30d</span>
+    <span class="delta <?= drade_h($kpiRevenueDelta['dir']) ?>"><?= drade_h($kpiRevenueDelta['text']) ?><span class="delta-period"><?= drade_h($kpiRevenueDelta['period']) ?></span></span>
+  </article>
+</section>
 
 <div class="toolbar">
-  <nav class="tabs">
-    <?php foreach ($tabs as $key => $label): ?>
+  <nav class="tabs" aria-label="Filter by status">
+    <?php foreach ($tabs as $key => $tab): ?>
       <a href="dashboard.php<?= drade_h($buildQuery(['status' => $key, 'page' => ''])) ?>"
-         class="<?= $status === $key ? 'active' : '' ?>"><?= drade_h($label) ?></a>
+         class="<?= $status === $key ? 'active' : '' ?>"<?= $status === $key ? ' aria-current="page"' : '' ?>>
+        <?= drade_h((string) $tab['label']) ?><span class="tab-count"><?= drade_h((string) $tab['count']) ?></span>
+      </a>
     <?php endforeach; ?>
   </nav>
 </div>
@@ -217,51 +317,71 @@ require __DIR__ . '/partials/header.php';
 </form>
 
 <?php if ($bookings === []): ?>
-  <!-- Clearer empty state with a hint -->
+  <!-- Clearer empty state with a hint (also covers filtered "no results"). -->
   <div class="empty">
     <i aria-hidden="true">&#9671;</i>
     <strong>No bookings match the current filters.</strong>
     <span>Try clearing the search, choosing another status tab, or widening the date range.</span>
   </div>
 <?php else: ?>
-  <div class="records">
-    <?php foreach ($bookings as $booking): ?>
-      <?php
-        $bStatus = (string) ($booking['status'] ?? 'new');
-        // Every status now has its own pill style in admin.css.
-        $pillClass = 'status-' . $bStatus;
-      ?>
-      <a class="record" href="booking.php?id=<?= drade_h((string) (int) ($booking['id'] ?? 0)) ?>">
-        <div class="record-heading">
-          <div>
-            <div class="reference"><?= drade_h((string) ($booking['reference'] ?? '')) ?></div>
-            <h2><?= drade_h((string) ($booking['customer_name'] ?? '')) ?></h2>
-          </div>
-          <span class="status-pill <?= drade_h($pillClass) ?>"><?= drade_h($bStatus) ?></span>
-        </div>
-        <div class="record-info">
-          <div><b>Space</b><?= drade_h((string) ($booking['venue_name'] ?? '')) ?></div>
-          <div><b>Date</b><?= drade_h((string) ($booking['booking_date'] ?? '')) ?></div>
-          <div><b>Time</b><?= drade_h(substr((string) ($booking['start_time'] ?? ''), 0, 5)) ?> &ndash; <?= drade_h(substr((string) ($booking['end_time'] ?? ''), 0, 5)) ?></div>
-          <div><b>Guests</b><?= drade_h((string) (int) ($booking['guests'] ?? 0)) ?></div>
-          <div><b>Email</b><?= drade_h((string) ($booking['customer_email'] ?? '')) ?></div>
-          <div><b>Amount</b><?= drade_h(drade_money((int) ($booking['amount_kobo'] ?? 0), (string) ($booking['currency'] ?? 'NGN'))) ?></div>
-        </div>
-      </a>
-    <?php endforeach; ?>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th scope="col">Ref #</th>
+          <th scope="col">Customer</th>
+          <th scope="col">Space</th>
+          <th scope="col">Date &amp; Time</th>
+          <th scope="col">Guests</th>
+          <th scope="col">Amount</th>
+          <th scope="col">Status</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <?php foreach ($bookings as $booking): ?>
+          <?php
+            $bid       = (int) ($booking['id'] ?? 0);
+            $bStatus   = (string) ($booking['status'] ?? 'new');
+            $bAmount   = (int) ($booking['amount_kobo'] ?? 0);
+            $bCurrency = (string) ($booking['currency'] ?? 'NGN');
+            $bUrl      = 'booking.php?id=' . $bid;
+            $bDate     = (string) ($booking['booking_date'] ?? '');
+            $bStart    = substr((string) ($booking['start_time'] ?? ''), 0, 5);
+            $bEnd      = substr((string) ($booking['end_time'] ?? ''), 0, 5);
+          ?>
+          <tr>
+            <td class="cell-ref"><a href="<?= drade_h($bUrl) ?>"><?= drade_h((string) ($booking['reference'] ?? '')) ?></a></td>
+            <td>
+              <strong><?= drade_h((string) ($booking['customer_name'] ?? '')) ?></strong><br>
+              <span class="is-empty"><?= drade_h((string) ($booking['customer_email'] ?? '')) ?></span>
+            </td>
+            <td><?= drade_h((string) ($booking['venue_name'] ?? '')) ?></td>
+            <td><?= drade_h($bDate) ?><br><span class="is-empty"><?= drade_h($bStart) ?> &ndash; <?= drade_h($bEnd) ?></span></td>
+            <td><?= drade_h((string) (int) ($booking['guests'] ?? 0)) ?></td>
+            <td class="cell-amount<?= $bAmount === 0 ? ' is-empty' : '' ?>"><?= $bAmount === 0 ? '&mdash;' : drade_h(drade_money_display($bAmount, $bCurrency)) ?></td>
+            <td><span class="status-pill status-<?= drade_h($bStatus) ?>"><?= drade_h($bStatus) ?></span></td>
+            <td class="cell-actions"><a class="btn btn-outline" href="<?= drade_h($bUrl) ?>">View</a></td>
+          </tr>
+        <?php endforeach; ?>
+      </tbody>
+    </table>
   </div>
 
-  <?php if ($totalPages > 1): ?>
-    <nav class="tabs" style="justify-content:center;gap:14px;margin-top:28px">
-      <?php if ($page > 1): ?>
-        <a href="dashboard.php<?= drade_h($buildQuery(['page' => (string) ($page - 1)])) ?>">&larr; Newer</a>
-      <?php endif; ?>
-      <span class="smallprint">Page <?= drade_h((string) $page) ?> of <?= drade_h((string) $totalPages) ?></span>
-      <?php if ($page < $totalPages): ?>
-        <a href="dashboard.php<?= drade_h($buildQuery(['page' => (string) ($page + 1)])) ?>">Older &rarr;</a>
-      <?php endif; ?>
-    </nav>
-  <?php endif; ?>
+  <nav class="table-foot" aria-label="Pagination">
+    <span>Showing <?= drade_h((string) $showingFrom) ?>&ndash;<?= drade_h((string) $showingTo) ?> of <?= drade_h((string) $totalRows) ?></span>
+    <?php if ($totalPages > 1): ?>
+      <span class="tabs">
+        <?php if ($page > 1): ?>
+          <a href="dashboard.php<?= drade_h($buildQuery(['page' => (string) ($page - 1)])) ?>">&larr; Prev</a>
+        <?php endif; ?>
+        <span class="smallprint">Page <?= drade_h((string) $page) ?> of <?= drade_h((string) $totalPages) ?></span>
+        <?php if ($page < $totalPages): ?>
+          <a href="dashboard.php<?= drade_h($buildQuery(['page' => (string) ($page + 1)])) ?>">Next &rarr;</a>
+        <?php endif; ?>
+      </span>
+    <?php endif; ?>
+  </nav>
 <?php endif; ?>
 
 <p class="dashboard-footnote">

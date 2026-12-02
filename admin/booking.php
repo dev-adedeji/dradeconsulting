@@ -45,6 +45,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action   = isset($_POST['action']) && is_string($_POST['action']) ? $_POST['action'] : '';
     $redirect = 'booking.php?id=' . $id;
 
+    // Current staff id for activity logging; null when the session lacks it.
+    $staffId = null;
+    $adminUser = drade_admin_user();
+    if (is_array($adminUser) && isset($adminUser['id'])) {
+        $staffId = (int) $adminUser['id'];
+    }
+
     // Re-load for validation within the same request.
     $current = $loadBooking($pdo, $id);
     if ($current === null) {
@@ -62,24 +69,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             case 'confirm':
                 $stmt = $pdo->prepare('UPDATE `bookings` SET `status` = :s WHERE `id` = :id');
                 $stmt->execute([':s' => 'confirmed', ':id' => $id]);
+                // Audit-log the state change (fail-safe; never blocks the action).
+                drade_log_activity($id, $staffId, 'status_confirmed');
                 $_SESSION['flash_success'] = 'Booking marked as confirmed.';
                 break;
 
             case 'decline':
                 $stmt = $pdo->prepare('UPDATE `bookings` SET `status` = :s WHERE `id` = :id');
                 $stmt->execute([':s' => 'declined', ':id' => $id]);
+                // Audit-log the state change (fail-safe; never blocks the action).
+                drade_log_activity($id, $staffId, 'status_declined');
                 $_SESSION['flash_success'] = 'Booking marked as declined.';
                 break;
 
             case 'cancel':
                 $stmt = $pdo->prepare('UPDATE `bookings` SET `status` = :s WHERE `id` = :id');
                 $stmt->execute([':s' => 'cancelled', ':id' => $id]);
+                // Audit-log the state change (fail-safe; never blocks the action).
+                drade_log_activity($id, $staffId, 'status_cancelled');
                 $_SESSION['flash_success'] = 'Booking marked as cancelled.';
                 break;
 
             case 'refund':
+                // Refunds are admin-only; staff role cannot refund (SPEC 2.4/2.3).
+                drade_require_admin_role('admin');
                 $stmt = $pdo->prepare('UPDATE `bookings` SET `status` = :s WHERE `id` = :id');
                 $stmt->execute([':s' => 'refunded', ':id' => $id]);
+                // Audit-log the state change (fail-safe; never blocks the action).
+                drade_log_activity($id, $staffId, 'status_refunded');
                 $_SESSION['flash_success'] = 'Booking marked as refunded.';
                 break;
 
@@ -126,6 +143,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $_SESSION['flash_success'] = 'Price set and booking confirmed.';
                     }
                 }
+
+                // Audit-log the price change with its formatted amount (fail-safe).
+                drade_log_activity($id, $staffId, 'price_set', drade_money_display($amountKobo, (string) ($current['currency'] ?? 'NGN')));
                 break;
 
             case 'staff_note':
@@ -134,6 +154,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     : '';
                 $stmt = $pdo->prepare('UPDATE `bookings` SET `staff_note` = :note WHERE `id` = :id');
                 $stmt->execute([':note' => $note !== '' ? $note : null, ':id' => $id]);
+                // Audit-log the note with a short excerpt (fail-safe; never blocks).
+                $excerpt = $note === '' ? null : mb_substr($note, 0, 120);
+                drade_log_activity($id, $staffId, 'note_added', $excerpt);
                 $_SESSION['flash_success'] = 'Staff note saved.';
                 break;
 
@@ -161,6 +184,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'UPDATE `bookings` SET `gateway` = :gateway, `gateway_ref` = :ref WHERE `id` = :id'
                 );
                 $upd->execute([':gateway' => 'paystack', ':ref' => $reference, ':id' => $id]);
+
+                // Audit-log the generated link with its gateway reference (fail-safe).
+                drade_log_activity($id, $staffId, 'payment_link_generated', $reference);
 
                 $_SESSION['flash_link']    = $authUrl;
                 $_SESSION['flash_success'] = 'Payment link generated.';
@@ -221,6 +247,60 @@ if ($whatsappEnabled && $whatsappNumber !== '') {
 
 // Every status now has its own pill style in admin.css.
 $pillClass = 'status-' . $status;
+
+// ---- Activity History: load recent log rows + resolve actor names ------------
+// Map raw action codes to friendly labels for the timeline (DESIGN 2.9).
+$activityLabels = [
+    'created'                => 'Booking request created',
+    'status_confirmed'       => 'Booking confirmed',
+    'status_declined'        => 'Booking declined',
+    'status_cancelled'       => 'Booking cancelled',
+    'status_refunded'        => 'Booking refunded',
+    'price_set'              => 'Price set',
+    'payment_link_generated' => 'Payment link generated',
+    'paid'                   => 'Payment received',
+    'note_added'             => 'Staff note added',
+];
+
+$activity = [];
+try {
+    $actStmt = $pdo->prepare(
+        'SELECT `staff_id`, `action`, `detail`, `created_at`'
+        . ' FROM `booking_activity` WHERE `booking_id` = :id'
+        . ' ORDER BY `created_at` DESC, `id` DESC LIMIT 20'
+    );
+    $actStmt->execute([':id' => $id]);
+    $rows = $actStmt->fetchAll();
+    if (is_array($rows)) {
+        $activity = $rows;
+    }
+
+    // Resolve distinct staff ids to names in one query.
+    $staffIds = [];
+    foreach ($activity as $act) {
+        if ($act['staff_id'] !== null) {
+            $staffIds[(int) $act['staff_id']] = true;
+        }
+    }
+    $staffNames = [];
+    if ($staffIds !== []) {
+        $ids   = array_keys($staffIds);
+        $marks = implode(',', array_fill(0, count($ids), '?'));
+        $nameStmt = $pdo->prepare(
+            'SELECT `id`, `name`, `email` FROM `staff_users` WHERE `id` IN (' . $marks . ')'
+        );
+        $nameStmt->execute($ids);
+        foreach ($nameStmt->fetchAll() as $sr) {
+            $nm = trim((string) ($sr['name'] ?? ''));
+            $staffNames[(int) $sr['id']] = $nm !== '' ? $nm : (string) ($sr['email'] ?? '');
+        }
+    }
+} catch (Throwable $e) {
+    // Table may be missing on an un-migrated database; show the empty state.
+    drade_log_error('activity load failed: ' . $e->getMessage());
+    $activity   = [];
+    $staffNames = [];
+}
 
 $adminTitle  = 'Booking ' . (string) ($booking['reference'] ?? '');
 $adminActive = 'dashboard';
@@ -370,6 +450,37 @@ $endTime     = drade_h(substr((string) ($booking['end_time'] ?? ''), 0, 5));
   </div>
 
   <aside class="booking-side" aria-label="Booking actions">
+    <!-- Activity History timeline sits above the quick-action rail (DESIGN 2.9). -->
+    <section class="record-detail booking-activity">
+      <h3 class="booking-card-title">Activity History</h3>
+      <?php if ($activity === []): ?>
+        <p class="is-empty">No activity yet.</p>
+      <?php else: ?>
+        <ol class="timeline">
+          <?php foreach ($activity as $act): ?>
+            <?php
+              $actCode   = (string) ($act['action'] ?? '');
+              $actLabel  = $activityLabels[$actCode] ?? ucwords(str_replace('_', ' ', $actCode));
+              $actDetail = isset($act['detail']) && $act['detail'] !== null ? (string) $act['detail'] : '';
+              $whoId   = $act['staff_id'] !== null ? (int) $act['staff_id'] : null;
+              $whoName = $whoId !== null && isset($staffNames[$whoId]) && $staffNames[$whoId] !== ''
+                  ? $staffNames[$whoId]
+                  : ($whoId !== null ? 'Staff #' . $whoId : 'System');
+              $whenRaw = (string) ($act['created_at'] ?? '');
+            ?>
+            <li class="timeline-item">
+              <span class="timeline-dot" aria-hidden="true"></span>
+              <span class="timeline-when"><?= drade_h($whenRaw) ?></span>
+              <span class="timeline-what">
+                <?= drade_h($actLabel) ?><?= $actDetail !== '' ? ' — ' . drade_h($actDetail) : '' ?>
+              </span>
+              <span class="timeline-who"><?= drade_h($whoName) ?></span>
+            </li>
+          <?php endforeach; ?>
+        </ol>
+      <?php endif; ?>
+    </section>
+
     <?php if ($bookingPrimary === 'price'): ?>
       <!-- Price is the next step: this card leads the rail for that case. -->
       <section class="record-detail booking-pricecard">
