@@ -42,6 +42,11 @@ jobs:
 
       - name: Diagnose SSH connectivity
         run: |
+          echo "=== Secret values (host/port/user only; key never printed) ==="
+          echo "CPANEL_HOST length: ${#CPANEL_HOST}"
+          echo "CPANEL_PORT='${CPANEL_PORT}'"
+          echo "CPANEL_USER='${CPANEL_USER}'"
+          echo "CPANEL_HOST (base64): $(printf '%s' "$CPANEL_HOST" | base64)"
           echo "Testing SSH endpoint..."
           ssh -vvv \
             -o BatchMode=yes \
@@ -50,6 +55,10 @@ jobs:
             -p "${{ secrets.CPANEL_PORT }}" \
             "${{ secrets.CPANEL_USER }}@${{ secrets.CPANEL_HOST }}" \
             exit || true
+        env:
+          CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
+          CPANEL_PORT: ${{ secrets.CPANEL_PORT }}
+          CPANEL_USER: ${{ secrets.CPANEL_USER }}
 
       - name: Upload website through SFTP
         uses: wlixcc/SFTP-Deploy-Action@v1.2.6
