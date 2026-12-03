@@ -353,6 +353,14 @@ $prevUrl    = drade_avail_url('availability.php', ['venue' => $selectedVenueId ?
 $nextUrl    = drade_avail_url('availability.php', ['venue' => $selectedVenueId ?: null, 'month' => $nextMonth->format('Y-m')]);
 $todayUrl   = drade_avail_url('availability.php', ['venue' => $selectedVenueId ?: null, 'month' => $today->format('Y-m'), 'day' => $today->format('Y-m-d')]);
 
+// Drawer opens server-side on ?block=1 or ?start=&end= (deep link / no-JS fallback).
+$blockOpen    = isset($_GET['block']) && (string) $_GET['block'] === '1';
+$prefillStart = isset($_GET['start']) && is_string($_GET['start']) ? $_GET['start'] : '';
+$prefillEnd   = isset($_GET['end']) && is_string($_GET['end']) ? $_GET['end'] : '';
+if ($prefillStart !== '' || $prefillEnd !== '') {
+    $blockOpen = true;
+}
+
 $adminTitle  = 'Availability';
 $adminActive = 'availability';
 require __DIR__ . '/partials/header.php';
@@ -367,18 +375,24 @@ require __DIR__ . '/partials/header.php';
 
 <!-- v2: venue selector drives calendar + slot + editor state -->
 <section class="panel-card" aria-labelledby="avail-calendar-heading">
-  <form method="get" action="availability.php" class="record-block-form" style="margin-bottom:18px">
-    <label>Space
-      <select name="venue" onchange="this.form.submit()">
-        <?php foreach ($venues as $venue): ?>
-          <option value="<?= drade_h((string) (int) $venue['id']) ?>"<?= (int) $venue['id'] === $selectedVenueId ? ' selected' : '' ?>>
-            <?= drade_h((string) $venue['name']) ?>
-          </option>
-        <?php endforeach; ?>
-      </select>
-    </label>
-    <noscript><button class="btn btn-outline" type="submit">Show</button></noscript>
-  </form>
+  <!-- Toolbar: pick a space (auto-submits with JS, needs Show without JS) + block time -->
+  <div class="cal-toolbar">
+    <form method="get" action="availability.php" data-filter-form>
+      <label>Space
+        <select name="venue" data-filter-auto>
+          <?php foreach ($venues as $venue): ?>
+            <option value="<?= drade_h((string) (int) $venue['id']) ?>"<?= (int) $venue['id'] === $selectedVenueId ? ' selected' : '' ?>>
+              <?= drade_h((string) $venue['name']) ?>
+            </option>
+          <?php endforeach; ?>
+        </select>
+      </label>
+      <noscript><button class="btn btn-outline" type="submit">Show</button></noscript>
+    </form>
+    <!-- Block time opens the drawer; without JS it falls back to the inline form link -->
+    <button class="btn btn-sm" type="button" data-modal-open="#modal-block">Block time</button>
+    <noscript><a class="btn btn-outline btn-sm" href="availability.php?venue=<?= drade_h((string) (int) $selectedVenueId) ?>&amp;block=1">Block time</a></noscript>
+  </div>
 
   <div class="calendar">
     <div class="calendar-head">
@@ -429,72 +443,88 @@ require __DIR__ . '/partials/header.php';
     <!-- Legend: text + colour so status is never colour-alone -->
     <div class="legend" aria-label="Status legend">
       <span class="legend-item"><span class="legend-swatch available" aria-hidden="true"></span>Available</span>
-      <span class="legend-item"><span class="legend-swatch limited" aria-hidden="true"></span>Limited (booking)</span>
+      <span class="legend-item"><span class="legend-swatch limited" aria-hidden="true"></span>Limited — confirmed or paid booking</span>
       <span class="legend-item"><span class="legend-swatch blocked" aria-hidden="true"></span>Blocked</span>
     </div>
+
+    <?php if ($selectedDay !== ''): ?>
+      <!-- v2: slots live inside the same calendar card; click a slot to open the block drawer -->
+      <div class="slots-inline" aria-labelledby="avail-slots-heading">
+        <div class="slots-head">
+          <h3 class="slots-title" id="avail-slots-heading">Slots — <?= drade_h($selectedDay) ?></h3>
+          <a class="btn btn-outline btn-sm" href="<?= drade_avail_url('availability.php', ['venue' => $selectedVenueId ?: null, 'month' => $monthStart->format('Y-m'), 'day' => $selectedDay, 'block' => '1']) ?>">Block whole day</a>
+        </div>
+        <div class="slot-grid">
+          <?php foreach ($slots as $slot): ?>
+            <?php
+              $slotLabel = $statusLabels[$slot['state']];
+              // Slot links carry modal prefill hooks; href stays the no-JS fallback.
+              $slotUrl   = drade_avail_url('availability.php', [
+                  'venue' => $selectedVenueId ?: null,
+                  'month' => $monthStart->format('Y-m'),
+                  'day'   => $selectedDay,
+                  'start' => $slot['start'],
+                  'end'   => $slot['end'],
+              ]);
+            ?>
+            <a class="slot <?= drade_h($slot['state']) ?>" href="<?= $slotUrl ?>"
+               data-modal-open="#modal-block"
+               data-modal-date="<?= drade_h($selectedDay) ?>"
+               data-modal-start="<?= drade_h($slot['start']) ?>"
+               data-modal-end="<?= drade_h($slot['end']) ?>"
+               aria-label="<?= drade_h($slot['start'] . ' to ' . $slot['end'] . ' — ' . $slotLabel) ?>">
+              <span class="slot-time"><?= drade_h($slot['start']) ?>&ndash;<?= drade_h($slot['end']) ?></span>
+              <span class="slot-state"><?= drade_h($slotLabel) ?></span>
+            </a>
+          <?php endforeach; ?>
+        </div>
+      </div>
+    <?php endif; ?>
   </div>
 </section>
 
-<?php if ($selectedDay !== ''): ?>
-  <!-- v2: hourly slot grid for the selected day, deep-links prefill the editor -->
-  <section class="panel-card" aria-labelledby="avail-slots-heading" style="margin-top:24px">
-    <h2 class="calendar-title" id="avail-slots-heading">Slots — <?= drade_h($selectedDay) ?></h2>
-    <p class="smallprint">Click a slot to prefill the block form below, or add a whole-day block.</p>
-    <div class="slot-grid">
-      <?php foreach ($slots as $slot): ?>
-        <?php
-          $slotLabel = $statusLabels[$slot['state']];
-          $slotUrl   = drade_avail_url('availability.php', [
-              'venue' => $selectedVenueId ?: null,
-              'month' => $monthStart->format('Y-m'),
-              'day'   => $selectedDay,
-              'start' => $slot['start'],
-              'end'   => $slot['end'],
-          ]) . '#edit-availability';
-        ?>
-        <a class="slot <?= drade_h($slot['state']) ?>" href="<?= $slotUrl ?>"
-           aria-label="<?= drade_h($slot['start'] . ' to ' . $slot['end'] . ' — ' . $slotLabel) ?>">
-          <span class="slot-time"><?= drade_h($slot['start']) ?>&ndash;<?= drade_h($slot['end']) ?></span>
-          <span class="slot-state"><?= drade_h($slotLabel) ?></span>
-        </a>
-      <?php endforeach; ?>
+<!-- v2: block editor is now a drawer; opens on ?block=1 or ?start=&end= (server-rendered) -->
+<div class="modal is-drawer<?= $blockOpen ? ' is-open' : '' ?>" id="modal-block">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-block-title">
+    <div class="modal-head">
+      <h2 class="modal-title" id="modal-block-title">Block time</h2>
+      <button class="modal-close" type="button" data-modal-close aria-label="Close dialog"><?= drade_icon('x', 16) ?></button>
     </div>
-  </section>
-<?php endif; ?>
-
-<!-- v2: Edit Availability panel (posts to the existing add handler) -->
-<div class="record-detail" id="edit-availability">
-  <details open>
-  <summary style="cursor:default">Edit availability</summary>
-  <p class="smallprint">Block a whole day, or a specific time range. Leave both times blank for a whole day.</p>
-  <!-- Two-column block form (unchanged fields; prefilled from GET when present) -->
-  <form method="post" action="availability.php" class="record-block-form space-editor">
-    <?= drade_csrf_field() ?>
-    <input type="hidden" name="action" value="add">
-    <label>Space
-      <select name="venue_id" required>
-        <option value="">Choose a space</option>
-        <?php foreach ($venues as $venue): ?>
-          <option value="<?= drade_h((string) (int) $venue['id']) ?>"<?= (int) $venue['id'] === $selectedVenueId ? ' selected' : '' ?>><?= drade_h((string) $venue['name']) ?></option>
-        <?php endforeach; ?>
-      </select>
-    </label>
-    <label>Date
-      <input type="date" name="date" required value="<?= drade_h($selectedDay) ?>">
-    </label>
-    <label>Start (optional)
-      <input type="time" name="start" value="<?= drade_h(isset($_GET['start']) && is_string($_GET['start']) ? $_GET['start'] : '') ?>">
-    </label>
-    <label>End (optional)
-      <input type="time" name="end" value="<?= drade_h(isset($_GET['end']) && is_string($_GET['end']) ? $_GET['end'] : '') ?>">
-    </label>
-    <label class="full">Reason
-      <input type="text" name="reason" maxlength="160" placeholder="e.g. Private event">
-    </label>
-    <button class="btn" type="submit">Add block</button>
-  </form>
-  <p class="smallprint">Leave both times blank to block the whole day.</p>
-  </details>
+    <p class="modal-intro">Block a whole day, or a specific time range. Leave both times blank for a whole day.</p>
+    <div class="modal-body">
+      <!-- Same add form field names/CSRF/action; posts to the existing add handler -->
+      <form method="post" action="availability.php" class="record-block-form space-editor">
+        <?= drade_csrf_field() ?>
+        <input type="hidden" name="action" value="add">
+        <label>Space
+          <select name="venue_id" required>
+            <option value="">Choose a space</option>
+            <?php foreach ($venues as $venue): ?>
+              <option value="<?= drade_h((string) (int) $venue['id']) ?>"<?= (int) $venue['id'] === $selectedVenueId ? ' selected' : '' ?>><?= drade_h((string) $venue['name']) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </label>
+        <label>Date
+          <input type="date" name="date" required value="<?= drade_h($selectedDay) ?>">
+        </label>
+        <div class="form-row-2">
+          <label>Start (optional)
+            <input type="time" name="start" value="<?= drade_h($prefillStart) ?>">
+          </label>
+          <label>End (optional)
+            <input type="time" name="end" value="<?= drade_h($prefillEnd) ?>">
+          </label>
+        </div>
+        <label>Reason
+          <input type="text" name="reason" maxlength="160" placeholder="e.g. Private event">
+        </label>
+        <p class="help">Leave both times blank to block the whole day.</p>
+        <div class="modal-actions">
+          <button class="btn" type="submit">Add block</button>
+        </div>
+      </form>
+    </div>
+  </div>
 </div>
 
 <?php if ($blocks === []): ?>
@@ -505,35 +535,32 @@ require __DIR__ . '/partials/header.php';
     <span>Blocked dates appear here as soon as you add one above.</span>
   </div>
 <?php else: ?>
-  <div class="records">
-    <?php foreach ($blocks as $block): ?>
-      <?php
-        $start = (string) ($block['start_time'] ?? '');
-        $end   = (string) ($block['end_time'] ?? '');
-        $label = ($start === '' || $end === '') ? 'Whole day' : (substr($start, 0, 5) . ' – ' . substr($end, 0, 5));
-      ?>
-      <div class="record">
-        <div class="record-heading">
-          <div>
-            <div class="reference"><?= drade_h((string) ($block['block_date'] ?? '')) ?></div>
-            <h2><?= drade_h((string) ($block['venue_name'] ?? '')) ?></h2>
+  <!-- v2: compact block list replaces the large record cards -->
+  <section class="panel-card" aria-labelledby="avail-blocks-heading">
+    <h2 class="panel-card-title" id="avail-blocks-heading">Blocked times</h2>
+    <div class="block-rows">
+      <?php foreach ($blocks as $block): ?>
+        <?php
+          $start = (string) ($block['start_time'] ?? '');
+          $end   = (string) ($block['end_time'] ?? '');
+          $label = ($start === '' || $end === '') ? 'Whole day' : (substr($start, 0, 5) . ' – ' . substr($end, 0, 5));
+          $reason = (string) ($block['reason'] ?? '');
+        ?>
+        <div class="block-row">
+          <div class="block-row-main">
+            <span class="block-when"><?= drade_h((string) ($block['block_date'] ?? '')) ?> &middot; <?= drade_h($label) ?></span>
+            <span class="block-reason"><?= drade_h((string) ($block['venue_name'] ?? '')) ?><?= $reason !== '' ? ' — ' . drade_h($reason) : '' ?></span>
           </div>
-          <span class="status-pill status-declined">BLOCKED</span>
+          <form method="post" action="availability.php" data-confirm="Remove this availability block?">
+            <?= drade_csrf_field() ?>
+            <input type="hidden" name="action" value="delete">
+            <input type="hidden" name="block_id" value="<?= drade_h((string) (int) $block['id']) ?>">
+            <button class="btn btn-outline btn-sm" type="submit">Remove</button>
+          </form>
         </div>
-        <div class="record-info">
-          <div><b>Time</b><?= drade_h($label) ?></div>
-          <div><b>Reason</b><?= drade_h((string) ($block['reason'] ?? '—')) ?></div>
-          <div><b>Created by</b><?= drade_h((string) ($block['created_by'] ?? '—')) ?></div>
-        </div>
-        <form method="post" action="availability.php" data-confirm="Remove this availability block?" style="margin-top:16px">
-          <?= drade_csrf_field() ?>
-          <input type="hidden" name="action" value="delete">
-          <input type="hidden" name="block_id" value="<?= drade_h((string) (int) $block['id']) ?>">
-          <button class="btn btn-outline" type="submit">Remove block</button>
-        </form>
-      </div>
-    <?php endforeach; ?>
-  </div>
+      <?php endforeach; ?>
+    </div>
+  </section>
 <?php endif; ?>
 
 <?php require __DIR__ . '/partials/footer.php'; ?>

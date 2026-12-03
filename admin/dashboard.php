@@ -125,15 +125,21 @@ try {
     drade_log_error('dashboard kpi failed: ' . $e->getMessage());
 }
 
-/** Delta indicator: integer % vs prev, or "New" when the baseline is zero. */
-$kpiDelta = static function (int $cur, int $prev): array {
+/** Delta indicator vs the previous 30 days, in plain language: a real
+ * percentage when a prior period exists, "No prior period yet" when the
+ * baseline is empty, and nothing at all when both windows are empty. */
+$kpiDelta = static function (int $cur, int $prev): ?array {
     if ($prev > 0) {
         $pct = (int) round(($cur - $prev) / $prev * 100);
         $dir = $pct > 0 ? 'up' : ($pct < 0 ? 'down' : 'flat');
         $arrow = $pct > 0 ? "\u{2191}" : ($pct < 0 ? "\u{2193}" : "\u{2192}");
-        return ['dir' => $dir, 'text' => $arrow . ' ' . abs($pct) . '%', 'period' => 'vs prev 30d'];
+        return ['dir' => $dir, 'text' => $arrow . ' ' . abs($pct) . '%', 'period' => 'vs previous 30d'];
     }
-    return ['dir' => 'flat', 'text' => 'New', 'period' => 'vs prev 30d'];
+    if ($cur > 0) {
+        // Baseline window has no data yet; a percentage would be meaningless.
+        return ['dir' => 'flat', 'text' => 'No prior period yet', 'period' => ''];
+    }
+    return null;
 };
 
 $kpiTotalDelta     = $kpiDelta($kpi['total_cur'], $kpi['total_prev']);
@@ -248,34 +254,51 @@ $showingFrom = $totalRows === 0 ? 0 : $offset + 1;
 $showingTo   = $offset + count($bookings);
 
 $adminTitle  = 'Bookings';
-$adminActive = 'dashboard';
+$adminActive = 'bookings'; // single Bookings nav item; dashboard.php is that list
 require __DIR__ . '/partials/header.php';
 ?>
 
+<!-- KPI cards: icon + delta share the top row so all cards align on a baseline -->
 <section class="kpis" aria-label="Key metrics">
   <article class="kpi">
-    <span class="kpi-icon"><?= drade_icon('bookings', 20) ?></span>
+    <div class="kpi-top">
+      <span class="kpi-icon"><?= drade_icon('bookings', 20) ?></span>
+      <?php if ($kpiTotalDelta !== null): ?>
+      <span class="delta <?= drade_h($kpiTotalDelta['dir']) ?>"><?= drade_h($kpiTotalDelta['text']) ?><?php if ($kpiTotalDelta['period'] !== ''): ?><span class="delta-period"><?= drade_h($kpiTotalDelta['period']) ?></span><?php endif; ?></span>
+      <?php endif; ?>
+    </div>
     <span class="kpi-value"><?= drade_h((string) $kpi['total_cur']) ?></span>
     <span class="kpi-label">Bookings &middot; 30d</span>
-    <span class="delta <?= drade_h($kpiTotalDelta['dir']) ?>"><?= drade_h($kpiTotalDelta['text']) ?><span class="delta-period"><?= drade_h($kpiTotalDelta['period']) ?></span></span>
   </article>
   <article class="kpi">
-    <span class="kpi-icon"><?= drade_icon('calendar', 20) ?></span>
+    <div class="kpi-top">
+      <span class="kpi-icon"><?= drade_icon('calendar', 20) ?></span>
+      <?php if ($kpiPendingDelta !== null): ?>
+      <span class="delta <?= drade_h($kpiPendingDelta['dir']) ?>"><?= drade_h($kpiPendingDelta['text']) ?><?php if ($kpiPendingDelta['period'] !== ''): ?><span class="delta-period"><?= drade_h($kpiPendingDelta['period']) ?></span><?php endif; ?></span>
+      <?php endif; ?>
+    </div>
     <span class="kpi-value"><?= drade_h((string) $kpi['pending_cur']) ?></span>
     <span class="kpi-label">Pending &middot; 30d</span>
-    <span class="delta <?= drade_h($kpiPendingDelta['dir']) ?>"><?= drade_h($kpiPendingDelta['text']) ?><span class="delta-period"><?= drade_h($kpiPendingDelta['period']) ?></span></span>
   </article>
   <article class="kpi">
-    <span class="kpi-icon"><?= drade_icon('check', 20) ?></span>
+    <div class="kpi-top">
+      <span class="kpi-icon"><?= drade_icon('check', 20) ?></span>
+      <?php if ($kpiConfirmedDelta !== null): ?>
+      <span class="delta <?= drade_h($kpiConfirmedDelta['dir']) ?>"><?= drade_h($kpiConfirmedDelta['text']) ?><?php if ($kpiConfirmedDelta['period'] !== ''): ?><span class="delta-period"><?= drade_h($kpiConfirmedDelta['period']) ?></span><?php endif; ?></span>
+      <?php endif; ?>
+    </div>
     <span class="kpi-value"><?= drade_h((string) $kpi['confirmed_cur']) ?></span>
     <span class="kpi-label">Confirmed &middot; 30d</span>
-    <span class="delta <?= drade_h($kpiConfirmedDelta['dir']) ?>"><?= drade_h($kpiConfirmedDelta['text']) ?><span class="delta-period"><?= drade_h($kpiConfirmedDelta['period']) ?></span></span>
   </article>
   <article class="kpi">
-    <span class="kpi-icon"><?= drade_icon('money', 20) ?></span>
+    <div class="kpi-top">
+      <span class="kpi-icon"><?= drade_icon('money', 20) ?></span>
+      <?php if ($kpiRevenueDelta !== null): ?>
+      <span class="delta <?= drade_h($kpiRevenueDelta['dir']) ?>"><?= drade_h($kpiRevenueDelta['text']) ?><?php if ($kpiRevenueDelta['period'] !== ''): ?><span class="delta-period"><?= drade_h($kpiRevenueDelta['period']) ?></span><?php endif; ?></span>
+      <?php endif; ?>
+    </div>
     <span class="kpi-value"><?= drade_h(drade_money_display($kpi['revenue_cur'])) ?></span>
     <span class="kpi-label">Paid revenue &middot; 30d</span>
-    <span class="delta <?= drade_h($kpiRevenueDelta['dir']) ?>"><?= drade_h($kpiRevenueDelta['text']) ?><span class="delta-period"><?= drade_h($kpiRevenueDelta['period']) ?></span></span>
   </article>
 </section>
 

@@ -2,7 +2,7 @@
 /**
  * Drade Consulting - admin settings console (Admin v2).
  *
- * Six tabbed panels driven by ?tab= (no-JS links):
+ * Four visible tabbed panels driven by ?tab= (no-JS links):
  *   spaces        - list + edit venues (name/capacity/description/image_url/active)
  *   rates         - CRUD over the `rates` table (admin-only)
  *   rules         - booking_rules_* settings keys
@@ -476,6 +476,18 @@ $setting = static function (array $current, string $key, string $default = ''): 
 
 $lastAdmin = $isAdmin ? ($activeAdminCount($pdo) <= 1) : true;
 
+// Spaces editor is server-driven: ?edit=ID prefills (and opens) the dialog.
+$editVenue    = null;
+$editVenueId  = isset($_GET['edit']) ? (int) $_GET['edit'] : 0;
+if ($activeTab === 'spaces' && $editVenueId > 0) {
+    foreach ($venues as $v) {
+        if ((int) $v['id'] === $editVenueId) {
+            $editVenue = $v;
+            break;
+        }
+    }
+}
+
 $adminTitle  = 'Settings';
 $adminActive = $activeTab === 'staff' ? 'staff' : 'settings';
 require __DIR__ . '/partials/header.php';
@@ -491,13 +503,12 @@ require __DIR__ . '/partials/header.php';
 <!-- Tabbed settings navigation: plain links so it works without JavaScript. -->
 <nav class="tabs settings-tabs" aria-label="Settings sections">
   <?php
+    // Payments + Notifications tabs removed from the UI; backends stay intact.
     $tabLabels = [
-        'spaces'        => 'Spaces',
-        'rates'         => 'Rates',
-        'rules'         => 'Booking Rules',
-        'payments'      => 'Payments',
-        'notifications' => 'Notifications',
-        'staff'         => 'Staff Access',
+        'spaces' => 'Spaces',
+        'rates'  => 'Rates',
+        'rules'  => 'Booking Rules',
+        'staff'  => 'Staff Access',
     ];
   ?>
   <?php foreach ($tabLabels as $key => $label): ?>
@@ -506,82 +517,103 @@ require __DIR__ . '/partials/header.php';
 </nav>
 
 <?php if ($isAdmin): ?>
-  <p class="help" style="margin:-12px 0 18px;">You can view and edit every section.</p>
+  <p class="settings-note">You can view and edit every section.</p>
 <?php else: ?>
-  <p class="help" style="margin:-12px 0 18px;">You have read-only access. Saving changes requires the admin role.</p>
+  <p class="settings-note">You have read-only access. Saving changes requires the admin role.</p>
 <?php endif; ?>
 
 <?php if ($activeTab === 'spaces'): ?>
   <div class="settings-panel">
-    <div class="settings-split">
-      <section class="panel-card">
+    <section class="panel-card">
+      <div class="panel-head">
         <h2 class="panel-card-title">Spaces</h2>
-        <div class="space-list">
-          <?php if ($venues === []): ?>
-            <div class="empty"><i aria-hidden="true">&#9633;</i><strong>No spaces yet</strong><span>Spaces appear here once venues are seeded.</span></div>
-          <?php else: ?>
-            <?php foreach ($venues as $v): ?>
-              <div class="space-item">
-                <div>
-                  <div class="space-item-title"><?= drade_h((string) $v['name']) ?></div>
-                  <div class="space-item-meta">
-                    <?= drade_h((string) $v['key']) ?>
-                    <?php if ($v['capacity'] !== null): ?>&middot; up to <?= (int) $v['capacity'] ?> guests<?php endif; ?>
-                  </div>
+        <p class="help">Pick &ldquo;Edit&rdquo; on a space to update its details.</p>
+      </div>
+      <div class="space-list">
+        <?php if ($venues === []): ?>
+          <div class="empty"><i aria-hidden="true">&#9633;</i><strong>No spaces yet</strong><span>Spaces appear here once venues are seeded.</span></div>
+        <?php else: ?>
+          <?php foreach ($venues as $v): ?>
+            <div class="space-item">
+              <div>
+                <div class="space-item-title"><?= drade_h((string) $v['name']) ?></div>
+                <div class="space-item-meta">
+                  <?= drade_h((string) $v['key']) ?>
+                  <?php if ($v['capacity'] !== null): ?>&middot; up to <?= (int) $v['capacity'] ?> guests<?php endif; ?>
                 </div>
-                <span class="badge<?= (int) $v['active'] === 1 ? ' badge-gold' : '' ?>"><?= (int) $v['active'] === 1 ? 'Active' : 'Hidden' ?></span>
               </div>
-            <?php endforeach; ?>
-          <?php endif; ?>
-        </div>
-      </section>
+              <div class="space-item-side">
+                <span class="badge<?= (int) $v['active'] === 1 ? ' badge-gold' : '' ?>"><?= (int) $v['active'] === 1 ? 'Active' : 'Hidden' ?></span>
+                <!-- Deep link prefills the editor dialog; works without JS too -->
+                <a class="btn btn-outline btn-sm" href="settings.php?tab=spaces&amp;edit=<?= (int) $v['id'] ?>">Edit</a>
+              </div>
+            </div>
+          <?php endforeach; ?>
+        <?php endif; ?>
+      </div>
+    </section>
 
-      <section class="panel-card record-detail">
-        <h2 class="panel-card-title">Edit a space</h2>
+    <!-- Editor dialog: opens prefilled via ?edit=ID (server-rendered open state) -->
+    <div class="modal<?= $editVenue !== null ? ' is-open' : '' ?>" id="modal-edit-space">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-edit-space-title">
+        <div class="modal-head">
+          <h2 class="modal-title" id="modal-edit-space-title">Edit a space</h2>
+          <button class="modal-close" type="button" data-modal-close aria-label="Close dialog"><?= drade_icon('x', 16) ?></button>
+        </div>
         <?php if (!$isAdmin): ?>
           <p class="is-empty">Editing is admin-only.</p>
         <?php else: ?>
-          <form method="post" action="settings.php?tab=spaces" class="record-settings-form space-editor">
-            <?= drade_csrf_field() ?>
-            <input type="hidden" name="action" value="save_space">
-            <input type="hidden" name="tab" value="spaces">
-            <label>Space
-              <select name="venue_id" required>
-                <?php foreach ($venues as $v): ?>
-                  <option value="<?= (int) $v['id'] ?>"><?= drade_h((string) $v['name']) ?></option>
-                <?php endforeach; ?>
-              </select>
-            </label>
-            <label>Name
-              <input type="text" name="name" maxlength="120" required>
-            </label>
-            <label>Capacity (guests)
-              <input type="number" name="capacity" min="0" step="1" inputmode="numeric" placeholder="Leave blank if unlimited">
-            </label>
-            <label>Description
-              <textarea name="description" rows="4" maxlength="5000"></textarea>
-            </label>
-            <label>Image URL
-              <input type="text" name="image_url" maxlength="255" placeholder="/assets/images/... or https://...">
-            </label>
-            <label class="checkbox-row">
-              <input type="checkbox" name="active" value="1" checked>
-              <span>Active (visible to customers)</span>
-            </label>
-            <button class="btn" type="submit">Save space</button>
-          </form>
-          <p class="help">Pick the space in the dropdown, then fill in the fields you want to update.</p>
+          <p class="modal-intro">Update the name, capacity and photo shown to customers. Changes apply to new booking requests.</p>
+          <div class="modal-body">
+            <form method="post" action="settings.php?tab=spaces" class="space-editor">
+              <?= drade_csrf_field() ?>
+              <input type="hidden" name="action" value="save_space">
+              <input type="hidden" name="tab" value="spaces">
+              <label>Space
+                <select name="venue_id" required>
+                  <?php foreach ($venues as $v): ?>
+                    <option value="<?= (int) $v['id'] ?>"<?= $editVenue !== null && (int) $editVenue['id'] === (int) $v['id'] ? ' selected' : '' ?>><?= drade_h((string) $v['name']) ?></option>
+                  <?php endforeach; ?>
+                </select>
+              </label>
+              <label>Name
+                <input type="text" name="name" maxlength="120" required value="<?= $editVenue !== null ? drade_h((string) $editVenue['name']) : '' ?>">
+              </label>
+              <label>Capacity (guests)
+                <input type="number" name="capacity" min="0" step="1" inputmode="numeric" placeholder="Leave blank if unlimited" value="<?= $editVenue !== null && $editVenue['capacity'] !== null ? (int) $editVenue['capacity'] : '' ?>">
+              </label>
+              <label>Description
+                <textarea name="description" rows="4" maxlength="5000"><?= $editVenue !== null ? drade_h((string) ($editVenue['description'] ?? '')) : '' ?></textarea>
+              </label>
+              <label>Image URL
+                <input type="text" name="image_url" maxlength="255" placeholder="/assets/images/... or https://..." value="<?= $editVenue !== null ? drade_h((string) ($editVenue['image_url'] ?? '')) : '' ?>">
+              </label>
+              <label class="checkbox-row">
+                <input type="checkbox" name="active" value="1"<?= ($editVenue === null || (int) $editVenue['active'] === 1) ? ' checked' : '' ?>>
+                <span>Active (visible to customers)</span>
+              </label>
+              <div class="modal-actions">
+                <button class="btn" type="submit">Save space</button>
+              </div>
+            </form>
+          </div>
         <?php endif; ?>
-      </section>
+      </div>
     </div>
   </div>
 
 <?php elseif ($activeTab === 'rates'): ?>
   <div class="settings-panel">
     <section class="panel-card">
-      <h2 class="panel-card-title">Current rates</h2>
+      <div class="panel-head">
+        <h2 class="panel-card-title">Current rates</h2>
+        <?php if ($isAdmin): ?>
+          <!-- Add-rate form now lives in a modal; button opens it (works with or without JS) -->
+          <button class="btn btn-sm" type="button" data-modal-open="#modal-add-rate">Add rate</button>
+        <?php endif; ?>
+      </div>
       <?php if ($rates === []): ?>
-        <div class="empty"><i aria-hidden="true">&#9633;</i><strong>No rates yet</strong><span>Add the first rate on the right.</span></div>
+        <div class="empty"><i aria-hidden="true">&#9633;</i><strong>No rates yet</strong><span>Use &ldquo;Add rate&rdquo; to create the first one.</span></div>
       <?php else: ?>
         <div class="table-wrap">
           <table class="data-table">
@@ -603,7 +635,7 @@ require __DIR__ . '/partials/header.php';
                         <input type="hidden" name="action" value="delete_rate">
                         <input type="hidden" name="tab" value="rates">
                         <input type="hidden" name="rate_id" value="<?= (int) $r['id'] ?>">
-                        <button class="btn btn-outline" type="submit">Delete</button>
+                        <button class="btn btn-outline btn-sm" type="submit">Delete</button>
                       </form>
                     <?php endif; ?>
                   </td>
@@ -615,43 +647,54 @@ require __DIR__ . '/partials/header.php';
       <?php endif; ?>
     </section>
 
-    <section class="panel-card record-detail">
-      <h2 class="panel-card-title">Add a rate</h2>
-      <?php if (!$isAdmin): ?>
-        <p class="is-empty">Editing rates is admin-only.</p>
-      <?php else: ?>
-        <form method="post" action="settings.php?tab=rates" class="record-settings-form space-editor">
-          <?= drade_csrf_field() ?>
-          <input type="hidden" name="action" value="add_rate">
-          <input type="hidden" name="tab" value="rates">
-          <label>Venue
-            <select name="venue_id" required>
-              <?php foreach ($venues as $v): ?>
-                <option value="<?= (int) $v['id'] ?>"><?= drade_h((string) $v['name']) ?></option>
-              <?php endforeach; ?>
-            </select>
-          </label>
-          <label>Label
-            <input type="text" name="label" maxlength="120" required placeholder="e.g. Weekday full day">
-          </label>
-          <label>Price (NGN)
-            <input type="number" name="price_ngn" min="0" step="0.01" inputmode="decimal" required placeholder="e.g. 150000">
-          </label>
-          <label>Unit
-            <select name="unit">
-              <option value="hour">Per hour</option>
-              <option value="day">Per day</option>
-              <option value="flat" selected>Flat</option>
-            </select>
-          </label>
-          <label class="checkbox-row">
-            <input type="checkbox" name="active" value="1" checked>
-            <span>Active</span>
-          </label>
-          <button class="btn" type="submit">Add rate</button>
-        </form>
-      <?php endif; ?>
-    </section>
+    <!-- Add-rate dialog: same form fields/action/CSRF, now opened from the panel head -->
+    <div class="modal" id="modal-add-rate">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-add-rate-title">
+        <div class="modal-head">
+          <h2 class="modal-title" id="modal-add-rate-title">Add a rate</h2>
+          <button class="modal-close" type="button" data-modal-close aria-label="Close dialog"><?= drade_icon('x', 16) ?></button>
+        </div>
+        <?php if (!$isAdmin): ?>
+          <p class="is-empty">Editing rates is admin-only.</p>
+        <?php else: ?>
+          <p class="modal-intro">Set the price for a space. The unit controls how the price is applied to a booking.</p>
+          <div class="modal-body">
+            <form method="post" action="settings.php?tab=rates" class="record-settings-form space-editor">
+              <?= drade_csrf_field() ?>
+              <input type="hidden" name="action" value="add_rate">
+              <input type="hidden" name="tab" value="rates">
+              <label>Venue
+                <select name="venue_id" required>
+                  <?php foreach ($venues as $v): ?>
+                    <option value="<?= (int) $v['id'] ?>"><?= drade_h((string) $v['name']) ?></option>
+                  <?php endforeach; ?>
+                </select>
+              </label>
+              <label>Label
+                <input type="text" name="label" maxlength="120" required placeholder="e.g. Weekday full day">
+              </label>
+              <label>Price (NGN)
+                <input type="number" name="price_ngn" min="0" step="0.01" inputmode="decimal" required placeholder="e.g. 150000">
+              </label>
+              <label>Unit
+                <select name="unit">
+                  <option value="hour">Per hour</option>
+                  <option value="day">Per day</option>
+                  <option value="flat" selected>Flat</option>
+                </select>
+              </label>
+              <label class="checkbox-row">
+                <input type="checkbox" name="active" value="1" checked>
+                <span>Active</span>
+              </label>
+              <div class="modal-actions">
+                <button class="btn" type="submit">Add rate</button>
+              </div>
+            </form>
+          </div>
+        <?php endif; ?>
+      </div>
+    </div>
   </div>
 
 <?php elseif ($activeTab === 'rules'): ?>
@@ -693,85 +736,39 @@ require __DIR__ . '/partials/header.php';
   </div>
 
 <?php elseif ($activeTab === 'payments'): ?>
+  <!-- Legacy ?tab=payments links land here: quiet notice, server-side config only -->
   <div class="settings-panel">
     <section class="panel-card">
-      <h2 class="panel-card-title">
-        Payments
-        <?php if ($setting($current, 'payments_test_mode', '1') === '1'): ?>
-          <span class="status-pill status-reviewing">TEST</span>
-        <?php endif; ?>
-      </h2>
-      <?php if (!$isAdmin): ?>
-        <p class="is-empty">Editing is admin-only.</p>
-      <?php else: ?>
-        <form method="post" action="settings.php?tab=payments" class="record-settings-form">
-          <?= drade_csrf_field() ?>
-          <input type="hidden" name="action" value="save_payments">
-          <input type="hidden" name="tab" value="payments">
-          <label>Active gateway
-            <select name="payments_gateway">
-              <?php $gw = $setting($current, 'payments_gateway', 'paystack'); ?>
-              <option value="paystack"<?= $gw === 'paystack' ? ' selected' : '' ?>>Paystack</option>
-            </select>
-          </label>
-          <label class="checkbox-row">
-            <input type="checkbox" name="payments_test_mode" value="1"<?= $setting($current, 'payments_test_mode', '1') === '1' ? ' checked' : '' ?>>
-            <span>Test mode (no real charges)</span>
-          </label>
-          <label>Payment link expiry (hours)
-            <input type="number" name="payments_link_expiry_hours" min="1" step="1" inputmode="numeric" value="<?= (int) $setting($current, 'payments_link_expiry_hours', '24') ?>">
-          </label>
-          <label>Display currency
-            <input type="text" name="payments_currency" maxlength="3" value="<?= drade_h($setting($current, 'payments_currency', 'NGN')) ?>">
-          </label>
-          <label class="checkbox-row">
-            <input type="checkbox" name="payments_display_decimals" value="1"<?= $setting($current, 'payments_display_decimals', '0') === '1' ? ' checked' : '' ?>>
-            <span>Show decimals in prices</span>
-          </label>
-          <button class="btn" type="submit">Save payment settings</button>
-        </form>
-      <?php endif; ?>
-      <p class="help">Gateway keys (Paystack secret/public) and SMTP credentials are stored on the server only and are never editable from this screen.</p>
+      <h2 class="panel-card-title">Payments</h2>
+      <p class="settings-note">Payments are configured on the server.</p>
     </section>
   </div>
 
 <?php elseif ($activeTab === 'notifications'): ?>
+  <!-- Legacy ?tab=notifications links land here: quiet notice, server-side config only -->
   <div class="settings-panel">
     <section class="panel-card">
       <h2 class="panel-card-title">Notifications</h2>
-      <?php if (!$isAdmin): ?>
-        <p class="is-empty">Editing is admin-only.</p>
-      <?php else: ?>
-        <form method="post" action="settings.php?tab=notifications" class="record-settings-form">
-          <?= drade_csrf_field() ?>
-          <input type="hidden" name="action" value="save_notifications">
-          <input type="hidden" name="tab" value="notifications">
-          <label>Staff notification email
-            <input type="email" name="notify_email" maxlength="150" value="<?= drade_h($setting($current, 'notify_email', '')) ?>">
-          </label>
-          <p class="help">Where new booking requests are sent.</p>
-          <label>Booking sender email
-            <input type="email" name="booking_email" maxlength="150" value="<?= drade_h($setting($current, 'booking_email', '')) ?>">
-          </label>
-          <p class="help">From address for outgoing booking emails.</p>
-          <label class="checkbox-row">
-            <input type="checkbox" name="whatsapp_enabled" value="1"<?= $setting($current, 'whatsapp_enabled', '0') === '1' ? ' checked' : '' ?>>
-            <span>WhatsApp click-to-chat enabled</span>
-          </label>
-          <label>WhatsApp number
-            <input type="text" name="whatsapp_number" inputmode="numeric" value="<?= drade_h($setting($current, 'whatsapp_number', '')) ?>">
-          </label>
-          <p class="help">Digits only, with country code (e.g. 2347055555987).</p>
-          <button class="btn" type="submit">Save notification settings</button>
-        </form>
-      <?php endif; ?>
+      <p class="settings-note">Notifications are configured on the server.</p>
     </section>
   </div>
 
 <?php elseif ($activeTab === 'staff'): ?>
   <div class="settings-panel">
     <section class="panel-card">
-      <h2 class="panel-card-title">Staff accounts</h2>
+      <div class="panel-head">
+        <h2 class="panel-card-title">Staff accounts</h2>
+        <?php if ($isAdmin): ?>
+          <!-- Create-staff form now lives in a modal; button opens it (works with or without JS) -->
+          <button class="btn btn-sm" type="button" data-modal-open="#modal-add-staff">Add staff</button>
+        <?php endif; ?>
+      </div>
+      <!-- Plain-language role explainer so the role buttons make sense at a glance -->
+      <p class="settings-note">
+        <strong>Staff</strong> can view bookings, confirm them, set price, generate payment links and manage availability.
+        <strong>Admin</strong> can also refund, edit settings and manage staff. &ldquo;Make staff&rdquo; / &ldquo;Make admin&rdquo;
+        changes a user&rsquo;s role. The last active admin can&rsquo;t be demoted or deactivated.
+      </p>
       <?php if ($staff === []): ?>
         <div class="empty"><i aria-hidden="true">&#9633;</i><strong>No staff accounts</strong><span>Create the first account on the right.</span></div>
       <?php else: ?>
@@ -830,35 +827,46 @@ require __DIR__ . '/partials/header.php';
       <?php endif; ?>
     </section>
 
-    <section class="panel-card record-detail">
-      <h2 class="panel-card-title">Create a staff account</h2>
-      <?php if (!$isAdmin): ?>
-        <p class="is-empty">Creating staff accounts is admin-only.</p>
-      <?php else: ?>
-        <form method="post" action="settings.php?tab=staff" class="record-settings-form space-editor">
-          <?= drade_csrf_field() ?>
-          <input type="hidden" name="action" value="create_staff">
-          <input type="hidden" name="tab" value="staff">
-          <label>Name
-            <input type="text" name="name" maxlength="120" required>
-          </label>
-          <label>Email
-            <input type="email" name="email" maxlength="150" required>
-          </label>
-          <label>Role
-            <select name="role">
-              <option value="staff" selected>Staff</option>
-              <option value="admin">Admin</option>
-            </select>
-          </label>
-          <label>Temporary password
-            <input type="password" name="password" minlength="8" autocomplete="new-password" required placeholder="At least 8 characters">
-          </label>
-          <p class="help">Share this temporary password securely; the user should change it after first login.</p>
-          <button class="btn" type="submit">Create account</button>
-        </form>
-      <?php endif; ?>
-    </section>
+    <!-- Create-staff dialog: same form fields/action/CSRF, now opened from the panel head -->
+    <div class="modal" id="modal-add-staff">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-add-staff-title">
+        <div class="modal-head">
+          <h2 class="modal-title" id="modal-add-staff-title">Create a staff account</h2>
+          <button class="modal-close" type="button" data-modal-close aria-label="Close dialog"><?= drade_icon('x', 16) ?></button>
+        </div>
+        <?php if (!$isAdmin): ?>
+          <p class="is-empty">Creating staff accounts is admin-only.</p>
+        <?php else: ?>
+          <p class="modal-intro">The new user signs in with this email and temporary password, and should change the password after first login.</p>
+          <div class="modal-body">
+            <form method="post" action="settings.php?tab=staff" class="record-settings-form space-editor">
+              <?= drade_csrf_field() ?>
+              <input type="hidden" name="action" value="create_staff">
+              <input type="hidden" name="tab" value="staff">
+              <label>Name
+                <input type="text" name="name" maxlength="120" required>
+              </label>
+              <label>Email
+                <input type="email" name="email" maxlength="150" required>
+              </label>
+              <label>Role
+                <select name="role">
+                  <option value="staff" selected>Staff</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </label>
+              <label>Temporary password
+                <input type="password" name="password" minlength="8" autocomplete="new-password" required placeholder="At least 8 characters">
+              </label>
+              <p class="help">Share this temporary password securely; the user should change it after first login.</p>
+              <div class="modal-actions">
+                <button class="btn" type="submit">Create account</button>
+              </div>
+            </form>
+          </div>
+        <?php endif; ?>
+      </div>
+    </div>
   </div>
 <?php endif; ?>
 

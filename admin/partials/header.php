@@ -3,22 +3,20 @@
  * Drade Consulting - admin shared header (Admin v2 shell).
  *
  * Renders the application shell: a fixed sidebar (primary navigation) plus a
- * top bar (wordmark, notifications bell, user chip) and opens
- * <main class="dashboard"> for the page body. admin/partials/footer.php closes
- * the shell. All output is escaped; helper/database failures degrade
+ * top bar (page title, centred wordmark, notifications bell, user chip) and
+ * opens <main class="dashboard"> for the page body. admin/partials/footer.php
+ * closes the shell. All output is escaped; helper/database failures degrade
  * gracefully so the shell always renders.
  *
  * Expects from the including page:
- *   $adminTitle     (string)  page <title> + <h1>
+ *   $adminTitle     (string)  page <title> + top-bar page title
  *   $adminActive    (string)  optional nav key (see mapping below)
- *   $adminHideTitle (bool)    optional; pages with their own hero (e.g.
- *                             booking detail) suppress the eyebrow + h1
+ *   $adminHideTitle (bool)    accepted for compatibility; pages with their own
+ *                             hero (booking detail) no longer need it because
+ *                             the only page heading now lives in the top bar
  *
  * $adminActive mapping (documented contract - match the nav key exactly):
- *   'dashboard'    -> Dashboard (dashboard.php)
- *   'bookings'     -> Bookings (dashboard.php currently hosts the bookings
- *                     list but passes 'dashboard'; when a dedicated bookings
- *                     view exists it passes 'bookings')
+ *   'bookings'     -> Bookings (dashboard.php lists them; booking.php detail)
  *   'availability' -> Availability (availability.php)
  *   'settings'     -> Settings (settings.php)
  *   'staff'        -> Staff (settings.php?tab=staff; settings.php passes
@@ -31,27 +29,18 @@ declare(strict_types=1);
 $adminTitle  = isset($adminTitle) && is_string($adminTitle) ? $adminTitle : 'Admin';
 $adminActive = isset($adminActive) && is_string($adminActive) ? $adminActive : '';
 $adminUser   = function_exists('drade_admin_user') ? drade_admin_user() : null;
-// Pages with their own hero (e.g. booking detail) can suppress this big title.
+// Kept for page compatibility; the heading itself now renders in the top bar.
 $adminHideTitle = isset($adminHideTitle) && $adminHideTitle === true;
 
-// --- Primary navigation (final v2 set - Reports/Notifications intentionally
-// --- omitted; no dead links). Icons come only from drade_icon().
+// --- Primary navigation: one Bookings entry (no duplicate Dashboard link) ----
+// Icons come only from drade_icon().
 $adminNav = [
-    'dashboard'    => ['label' => 'Dashboard',    'href' => 'dashboard.php',          'icon' => 'dashboard'],
     'bookings'     => ['label' => 'Bookings',     'href' => 'dashboard.php',          'icon' => 'bookings'],
     'availability' => ['label' => 'Availability', 'href' => 'availability.php',       'icon' => 'availability'],
     'settings'     => ['label' => 'Settings',     'href' => 'settings.php',           'icon' => 'settings'],
     'staff'        => ['label' => 'Staff',        'href' => 'settings.php?tab=staff', 'icon' => 'staff'],
 ];
 $adminActiveKey = array_key_exists($adminActive, $adminNav) ? $adminActive : '';
-
-// Eyebrow shows the section context, suppressed when it would simply repeat
-// the page title (e.g. Availability page: eyebrow omitted, h1 stands alone).
-$adminEyebrow = '';
-if (!$adminHideTitle && $adminActiveKey !== '') {
-    $sectionLabel  = (string) $adminNav[$adminActiveKey]['label'];
-    $adminEyebrow  = $sectionLabel !== $adminTitle ? $sectionLabel : '';
-}
 
 // --- Current user presentation: session name -> email local-part -> generic.
 $adminDisplayName = 'Admin';
@@ -127,8 +116,11 @@ try {
 <title><?= drade_h($adminTitle) ?> &middot; Drade Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700&family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
-<!-- Perf: cache-bust admin.css (v2 tokens + app shell) --><link rel="stylesheet" href="../assets/admin.css?v=4">
+<!-- Weights actually used: DM Sans 400-800 body/UI, Manrope 600-800 numerals/titles -->
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+<!-- JS flag must land before CSS: modals stay inline (usable) without JS -->
+<script>document.documentElement.classList.add('js');</script>
+<!-- Perf: cache-bust admin.css (v2 tokens + app shell) --><link rel="stylesheet" href="../assets/admin.css?v=5">
 </head>
 <body>
 <a class="skip-link" href="#admin-main">Skip to content</a>
@@ -136,7 +128,7 @@ try {
 
   <aside class="sidebar" id="admin-sidebar">
     <div class="sidebar-logo">
-      <a href="dashboard.php" aria-label="Drade Consulting admin dashboard">
+      <a href="dashboard.php" aria-label="Drade Consulting admin bookings">
         <img src="../assets/images/drade-logo-transparent.png" alt="Drade Consulting">
       </a>
     </div>
@@ -154,10 +146,14 @@ try {
   </aside>
 
   <div class="shell-main">
+    <!-- Top bar: page title left, centred wordmark, bell + user chip right -->
     <header class="topbar">
-      <button class="topbar-menu" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="admin-sidebar" data-drawer-toggle>
-        <span class="topbar-menu-bars" aria-hidden="true"><span></span><span></span><span></span></span>
-      </button>
+      <div class="topbar-left">
+        <button class="topbar-menu" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="admin-sidebar" data-drawer-toggle>
+          <span class="topbar-menu-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+        </button>
+        <h1 class="topbar-title"><?= drade_h($adminTitle) ?></h1>
+      </div>
       <p class="topbar-wordmark">Drade Consulting &middot; Booking Admin</p>
       <div class="topbar-tools">
         <?php if ($adminUser !== null): ?>
@@ -203,7 +199,7 @@ try {
               <span class="user-chip-name"><?= drade_h($adminDisplayName) ?></span>
               <span class="user-chip-role"><?= drade_h($adminRoleLabel) ?></span>
             </span>
-            <span class="user-chip-chevron" aria-hidden="true"><?= drade_icon('chevron-right', 14) ?></span>
+            <span class="user-chip-caret" aria-hidden="true"></span>
           </button>
           <div class="menu-pop user-menu" id="user-menu" hidden>
             <p class="menu-head">Signed in as</p>
@@ -221,11 +217,3 @@ try {
     </header>
 
     <main class="dashboard" id="admin-main">
-      <div class="dashboard-top">
-        <div>
-          <?php if (!$adminHideTitle): ?>
-          <?php if ($adminEyebrow !== ''): ?><div class="eyebrow"><?= drade_h($adminEyebrow) ?></div><?php endif; ?>
-          <h1><?= drade_h($adminTitle) ?></h1>
-          <?php endif; ?>
-        </div>
-      </div>

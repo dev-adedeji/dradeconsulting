@@ -57,7 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($current === null) {
         http_response_code(404);
         $adminTitle  = 'Booking not found';
-        $adminActive = 'dashboard';
+        $adminActive = 'bookings';
         require __DIR__ . '/partials/header.php';
         echo '<div class="empty">That booking no longer exists.</div>';
         require __DIR__ . '/partials/footer.php';
@@ -211,7 +211,7 @@ $booking = $loadBooking($pdo, $id);
 if ($booking === null) {
     http_response_code(404);
     $adminTitle  = 'Booking not found';
-    $adminActive = 'dashboard';
+    $adminActive = 'bookings';
     require __DIR__ . '/partials/header.php';
     echo '<div class="empty">That booking does not exist. <a href="dashboard.php">Back to bookings</a>.</div>';
     require __DIR__ . '/partials/footer.php';
@@ -303,7 +303,7 @@ try {
 }
 
 $adminTitle  = 'Booking ' . (string) ($booking['reference'] ?? '');
-$adminActive = 'dashboard';
+$adminActive = 'bookings';
 // Hero band already shows the identity; suppress the duplicate header title.
 $adminHideTitle = true;
 require __DIR__ . '/partials/header.php';
@@ -524,6 +524,10 @@ $endTime     = drade_h(substr((string) ($booking['end_time'] ?? ''), 0, 5));
           <input type="hidden" name="action" value="confirm">
           <button class="btn<?= $bookingPrimary === 'confirm' ? '' : ' btn-outline' ?>" type="submit">Confirm</button>
         </form>
+        <?php if ($bookingPrimary !== 'price'): ?>
+          <!-- JS opens the price dialog; without JS the form renders inline below -->
+          <button class="btn btn-outline" type="button" data-modal-open="modal-set-price">Set price</button>
+        <?php endif; ?>
         <?php if ($whatsappLink !== ''): ?>
           <a class="btn btn-outline" href="<?= drade_h($whatsappLink) ?>" target="_blank" rel="noopener">Message customer (WhatsApp)</a>
         <?php endif; ?>
@@ -562,20 +566,31 @@ $endTime     = drade_h(substr((string) ($booking['end_time'] ?? ''), 0, 5));
     </section>
 
     <?php if ($bookingPrimary !== 'price'): ?>
-      <section class="record-detail booking-pricecard">
-        <h3 class="booking-card-title">Set price</h3>
-        <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>" class="record-price-form">
-          <?= drade_csrf_field() ?>
-          <input type="hidden" name="action" value="set_price">
-          <label>Amount (NGN)
-            <input type="number" name="amount" min="0" step="0.01" inputmode="decimal"
-                   value="<?= $amountKobo > 0 ? drade_h(number_format($amountKobo / 100, 2, '.', '')) : '' ?>"
-                   placeholder="e.g. 150000">
-          </label>
-          <button class="btn btn-outline" type="submit">Save price</button>
-        </form>
-        <p class="smallprint">Setting a price on a new/reviewing request also confirms it.</p>
-      </section>
+      <!-- Set price moved from a permanent card into a dialog (inline fallback) -->
+      <div class="modal" id="modal-set-price">
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-set-price-title">
+          <div class="modal-head">
+            <h3 class="modal-title" id="modal-set-price-title">Set price</h3>
+            <button class="modal-close" type="button" data-modal-close aria-label="Close dialog"><?= drade_icon('x', 16) ?></button>
+          </div>
+          <p class="modal-intro">Enter the agreed amount in naira. On a new or reviewing request this also confirms the booking.</p>
+          <div class="modal-body">
+            <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>">
+              <?= drade_csrf_field() ?>
+              <input type="hidden" name="action" value="set_price">
+              <label>Amount (NGN)
+                <input type="number" name="amount" min="0" step="0.01" inputmode="decimal"
+                       value="<?= $amountKobo > 0 ? drade_h(number_format($amountKobo / 100, 2, '.', '')) : '' ?>"
+                       placeholder="e.g. 150000">
+              </label>
+              <div class="modal-actions">
+                <button class="btn btn-outline btn-sm" type="button" data-modal-close>Cancel</button>
+                <button class="btn" type="submit">Save price</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
     <?php endif; ?>
 
     <section class="record-detail booking-notecard">

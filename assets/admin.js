@@ -16,6 +16,17 @@
  *   data-drawer-toggle         on the topbar hamburger - toggles the sidebar
  *                              drawer (<=980px) + scrim + body scroll lock.
  *   data-drawer-scrim          on the scrim element - click closes the drawer.
+ *   data-modal-open="#id"      on <button>/<a> - opens the .modal with that id.
+ *                              Optional data-modal-date / -start / -end attrs
+ *                              prefill inputs name="date"/"start"/"end" inside
+ *                              the modal (availability slot editor).
+ *   data-modal-close           on a button inside a modal - closes it; clicking
+ *                              the backdrop or Escape also closes.
+ *   .modal.is-open             server-rendered open state (deep links) is
+ *                              picked up on load so focus/Escape work there.
+ *                              Without JS every .modal renders inline (CSS
+ *                              gates hiding on the html.js class), so forms
+ *                              stay reachable and submittable.
  *   data-toast="Message"       headless (hidden) seed element; on load the
  *                              message is lifted into the toast stack and the
  *                              seed removed. data-toast-type sets
@@ -273,6 +284,147 @@
   });
 
   /* ------------------------------------------------------------------ *
+   * Modals / drawers (inline forms upgraded to dialogs when JS runs)
+   * ------------------------------------------------------------------ */
+
+  var FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),'
+    + 'select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+  var openModalEl = null;
+  var modalOpener = null;
+
+  function firstFocusable(modal) {
+    return modal.querySelector('input:not([type="hidden"]):not([disabled]),select,textarea')
+      || modal.querySelector('.modal-card');
+  }
+
+  function focusModal(modal) {
+    var target = firstFocusable(modal);
+    if (target) {
+      target.focus();
+    }
+  }
+
+  function lockBody() {
+    doc.body.classList.toggle('modal-open', !!doc.querySelector('.modal.is-open'));
+  }
+
+  function openModal(modal, opener) {
+    if (!modal || !modal.classList.contains('modal')) {
+      return;
+    }
+    if (openModalEl === modal) {
+      focusModal(modal);
+      return;
+    }
+    if (openModalEl) {
+      closeModal(openModalEl);
+    }
+    closeMenu();
+    openModalEl = modal;
+    modalOpener = opener || null;
+    modal.classList.add('is-open');
+    lockBody();
+    focusModal(modal);
+  }
+
+  function openModalById(id, opener) {
+    if (!id) {
+      return;
+    }
+    openModal(doc.getElementById(id), opener);
+  }
+
+  function closeModal(modal) {
+    modal = modal || openModalEl;
+    if (!modal) {
+      return;
+    }
+    modal.classList.remove('is-open');
+    if (openModalEl === modal) {
+      openModalEl = null;
+    }
+    lockBody();
+    if (modalOpener && doc.contains(modalOpener) && typeof modalOpener.focus === 'function') {
+      modalOpener.focus();
+    }
+    modalOpener = null;
+  }
+
+  // Prefill named fields from opener data attrs (availability day/slot editor).
+  function prefillFromOpener(opener, modal) {
+    if (!opener) {
+      return;
+    }
+    var pairs = [['data-modal-date', 'date'], ['data-modal-start', 'start'], ['data-modal-end', 'end']];
+    pairs.forEach(function (pair) {
+      var value = opener.getAttribute(pair[0]);
+      if (value === null || value === '') {
+        return;
+      }
+      var field = modal.querySelector('input[name="' + pair[1] + '"]');
+      if (field) {
+        field.value = value;
+      }
+    });
+  }
+
+  doc.addEventListener('click', function (e) {
+    var opener = e.target && e.target.closest ? e.target.closest('[data-modal-open]') : null;
+    if (opener) {
+      // Slot deep links keep their href as the no-JS path; with JS we stay.
+      e.preventDefault();
+      // Accept both "#id" and bare "id" targets for data-modal-open.
+      var target = opener.getAttribute('data-modal-open') || '';
+      if (target.charAt(0) === '#') {
+        target = target.slice(1);
+      }
+      var modal = target ? doc.getElementById(target) : null;
+      if (modal) {
+        prefillFromOpener(opener, modal);
+        openModal(modal, opener);
+      }
+      return;
+    }
+    if (openModalEl) {
+      var closer = e.target && e.target.closest ? e.target.closest('[data-modal-close]') : null;
+      if (closer) {
+        e.preventDefault();
+        closeModal();
+        return;
+      }
+      if (e.target === openModalEl) {
+        // Click on the backdrop (not the card) closes.
+        closeModal();
+      }
+    }
+  });
+
+  doc.addEventListener('keydown', function (e) {
+    if (!openModalEl) {
+      return;
+    }
+    if (e.key === 'Tab') {
+      // Focus trap-lite: keep Tab cycling inside the open dialog.
+      var focusables = openModalEl.querySelectorAll(FOCUSABLE);
+      if (focusables.length === 0) {
+        return;
+      }
+      var first = focusables[0];
+      var last = focusables[focusables.length - 1];
+      if (e.shiftKey && doc.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && doc.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      } else if (!openModalEl.contains(doc.activeElement)) {
+        e.preventDefault();
+        focusModal(openModalEl);
+      }
+    }
+  });
+
+  /* ------------------------------------------------------------------ *
    * Filter form auto-submit
    * ------------------------------------------------------------------ */
 
@@ -292,6 +444,9 @@
 
   doc.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' || e.key === 'Esc') {
+      if (openModalEl) {
+        closeModal();
+      }
       closeMenu();
       if (drawerIsOpen()) {
         setDrawer(false);
@@ -305,6 +460,11 @@
 
   function init() {
     consumeToastSeeds();
+    // Server-rendered open modals (deep links like ?edit=2 or ?start=&end=)
+    // register here so Escape, the focus trap and body lock apply to them too.
+    Array.prototype.forEach.call(doc.querySelectorAll('.modal.is-open'), function (modal) {
+      openModal(modal, null);
+    });
   }
 
   if (doc.readyState === 'loading') {
