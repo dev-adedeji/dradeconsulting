@@ -186,12 +186,15 @@ function drade_venue_by_key(string $key): ?array
 }
 
 /**
- * Find a confirmed/paid booking whose time range overlaps the requested slot.
+ * Find a booking that currently blocks the requested slot (paid, or held).
  *
  * Overlap is inclusive of boundaries: a slot ending exactly when another starts
  * still counts as a conflict, matching the half-open-vs-closed decision to keep
  * the venue free at touching edges conservative. Optionally excludes a booking
  * by its reference (used when re-checking an existing request).
+ *
+ * Blocking predicate (spec §1.2): paid is permanent; confirmed blocks only
+ * while its hold window has not expired (NULL hold = legacy row, still held).
  *
  * @return array<string,mixed>|null The conflicting booking row, if any.
  */
@@ -202,20 +205,46 @@ function drade_overlapping_booking(
     string $end,
     ?string $excludeRef = null
 ): ?array {
-    $sql = 'SELECT `id`, `reference`, `venue_id`, `booking_date`, `start_time`, `end_time`, `status` '
-        . 'FROM `bookings` '
-        . 'WHERE `venue_id` = :vid '
-        . "AND `booking_date` = :d "
-        . "AND `status` IN ('confirmed','paid') "
-        . 'AND `start_time` <= :end '
-        . 'AND `end_time` >= :start';
-
     $params = [
         ':vid'   => $venue_id,
         ':d'     => $date,
         ':end'   => $end,
         ':start' => $start,
     ];
+
+    // New hold-aware predicate; column may be absent before migration 003.
+    $blocking = " AND ( `status` = 'paid' "
+        . "OR (`status` = 'confirmed' AND (`hold_expires_at` IS NULL OR `hold_expires_at` > NOW())) )";
+
+    try {
+        $row = drade_run_overlap_query($blocking, $params, $excludeRef);
+    } catch (Throwable $e) {
+        // Missing hold_expires_at column yet: fall back to legacy blocking.
+        drade_log_error('overlap query fallback: ' . $e->getMessage());
+        $legacy = " AND `status` IN ('confirmed','paid')";
+        $row = drade_run_overlap_query($legacy, $params, $excludeRef);
+    }
+
+    return $row;
+}
+
+/**
+ * Internal: run the overlap SELECT with a caller-supplied blocking predicate.
+ *
+ * Kept private to helpers.php by convention (drade_ prefix, docblock note).
+ *
+ * @param array<string,mixed> $params
+ * @return array<string,mixed>|null
+ */
+function drade_run_overlap_query(string $blocking, array $params, ?string $excludeRef): ?array
+{
+    $sql = 'SELECT `id`, `reference`, `venue_id`, `booking_date`, `start_time`, `end_time`, `status` '
+        . 'FROM `bookings` '
+        . 'WHERE `venue_id` = :vid '
+        . "AND `booking_date` = :d "
+        . $blocking
+        . ' AND `start_time` <= :end '
+        . 'AND `end_time` >= :start';
 
     if ($excludeRef !== null && $excludeRef !== '') {
         $sql .= ' AND `reference` <> :ref';
@@ -229,6 +258,120 @@ function drade_overlapping_booking(
     $row = $stmt->fetch();
 
     return $row === false ? null : $row;
+}
+
+/**
+ * Derive the slot state: 'blocked'|'booked'|'held'|'requested'|'available'.
+ *
+ * Precedence (spec §1.1): blocked > booked > held > requested > available.
+ * Reads only; degrades gracefully when migration 003 has not been applied yet
+ * (missing hold_expires_at column or admin tables treated as no-match).
+ */
+function drade_slot_state(int $venue_id, string $date, string $start, string $end): string
+{
+    // Blocked wins outright: a staff availability block covers the slot.
+    try {
+        if (drade_blocked_slot($venue_id, $date, $start, $end) !== null) {
+            return 'blocked';
+        }
+    } catch (Throwable $e) {
+        drade_log_error('slot_state blocked check: ' . $e->getMessage());
+    }
+
+    $baseParams = [
+        ':vid'   => $venue_id,
+        ':d'     => $date,
+        ':end'   => $end,
+        ':start' => $start,
+    ];
+
+    // Booked: any overlapping paid booking (permanent).
+    try {
+        $paid = " AND `status` = 'paid'";
+        if (drade_run_overlap_query($paid, $baseParams, null) !== null) {
+            return 'booked';
+        }
+    } catch (Throwable $e) {
+        drade_log_error('slot_state booked check: ' . $e->getMessage());
+    }
+
+    // Held: an overlapping confirmed booking whose hold has not expired.
+    try {
+        $held = " AND `status` = 'confirmed'"
+            . " AND (`hold_expires_at` IS NULL OR `hold_expires_at` > NOW())";
+        if (drade_run_overlap_query($held, $baseParams, null) !== null) {
+            return 'held';
+        }
+    } catch (Throwable $e) {
+        // Column absent before 003: fall back to legacy confirmed blocking.
+        drade_log_error('slot_state held fallback: ' . $e->getMessage());
+        try {
+            $legacy = " AND `status` IN ('confirmed','paid')";
+            if (drade_run_overlap_query($legacy, $baseParams, null) !== null) {
+                return 'held';
+            }
+        } catch (Throwable $e2) {
+            drade_log_error('slot_state held legacy: ' . $e2->getMessage());
+        }
+    }
+
+    // Requested: a soft enquiry (new/reviewing) covers the slot; never blocks.
+    try {
+        $requested = " AND `status` IN ('new','reviewing')";
+        if (drade_run_overlap_query($requested, $baseParams, null) !== null) {
+            return 'requested';
+        }
+    } catch (Throwable $e) {
+        drade_log_error('slot_state requested check: ' . $e->getMessage());
+    }
+
+    return 'available';
+}
+
+/**
+ * Append one admin_audit row. Fail-safe: never throws (table may not exist).
+ *
+ * Actor is taken from the session when $staffId is null. Never log secrets.
+ */
+function drade_audit(
+    string $action,
+    ?string $entity = null,
+    ?int $entityId = null,
+    ?string $detail = null,
+    ?int $staffId = null
+): void {
+    try {
+        $sessionEmail = isset($_SESSION['admin_email']) && is_string($_SESSION['admin_email'])
+            ? $_SESSION['admin_email']
+            : '';
+
+        $sessionId = isset($_SESSION['admin_id']) ? (int) $_SESSION['admin_id'] : 0;
+
+        $actorId    = $staffId ?? ($sessionId > 0 ? $sessionId : null);
+        $actorEmail = $sessionEmail;
+
+        $ip = '';
+        if (function_exists('drade_client_ip')) {
+            $ip = substr(drade_client_ip(), 0, 45);
+        }
+
+        $stmt = drade_db()->prepare(
+            'INSERT INTO `admin_audit` '
+            . '(`staff_id`, `staff_email_snapshot`, `action`, `entity`, `entity_id`, `detail`, `ip`) '
+            . 'VALUES (:sid, :email, :action, :entity, :eid, :detail, :ip)'
+        );
+        $stmt->execute([
+            ':sid'    => $actorId,
+            ':email'  => mb_substr($actorEmail, 0, 150, 'UTF-8'),
+            ':action' => mb_substr($action, 0, 60, 'UTF-8'),
+            ':entity' => $entity !== null ? mb_substr($entity, 0, 40, 'UTF-8') : null,
+            ':eid'    => $entityId,
+            ':detail' => $detail,
+            ':ip'     => $ip !== '' ? $ip : null,
+        ]);
+    } catch (Throwable $e) {
+        drade_log_error('audit failed: ' . $e->getMessage());
+    }
 }
 
 /**
