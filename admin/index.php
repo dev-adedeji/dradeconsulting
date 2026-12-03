@@ -50,11 +50,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $oldEmail = $email;
 
         if (drade_admin_login($email, $password)) {
+            // System audit trail: record the successful staff login (fail-safe).
+            drade_audit('login_success', 'staff', (int) ($_SESSION['admin_id'] ?? 0), '');
             if (!headers_sent()) {
                 header('Location: dashboard.php');
             }
             exit;
         }
+
+        // System audit trail: failed attempt; never log the password or raw email.
+        drade_audit('login_failure', 'staff', null, 'unknown email');
 
         // Generic error: never reveal whether email or password was wrong.
         $loginError = 'Invalid credentials.';

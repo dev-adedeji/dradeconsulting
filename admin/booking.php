@@ -67,36 +67,62 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         switch ($action) {
             case 'confirm':
-                $stmt = $pdo->prepare('UPDATE `bookings` SET `status` = :s WHERE `id` = :id');
-                $stmt->execute([':s' => 'confirmed', ':id' => $id]);
+                // Hold window in hours from setting; clamped to at least one hour.
+                $holdHours = max(1, (int) drade_setting('payments_hold_expiry_hours', '24'));
+                $stmt = $pdo->prepare(
+                    'UPDATE `bookings` SET `status` = :s,'
+                    . ' `hold_expires_at` = DATE_ADD(NOW(), INTERVAL :hours HOUR) WHERE `id` = :id'
+                );
+                // Bind :hours as a real int so it is never interpolated into SQL.
+                $stmt->bindValue(':s', 'confirmed', PDO::PARAM_STR);
+                $stmt->bindValue(':hours', $holdHours, PDO::PARAM_INT);
+                $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+                $stmt->execute();
                 // Audit-log the state change (fail-safe; never blocks the action).
                 drade_log_activity($id, $staffId, 'status_confirmed');
+                drade_audit('booking_status', 'booking', $id, 'confirmed');
                 $_SESSION['flash_success'] = 'Booking marked as confirmed.';
                 break;
 
             case 'decline':
-                $stmt = $pdo->prepare('UPDATE `bookings` SET `status` = :s WHERE `id` = :id');
+                // Releasing the hold clears hold_expires_at with the status change.
+                $stmt = $pdo->prepare(
+                    'UPDATE `bookings` SET `status` = :s, `hold_expires_at` = NULL WHERE `id` = :id'
+                );
                 $stmt->execute([':s' => 'declined', ':id' => $id]);
                 // Audit-log the state change (fail-safe; never blocks the action).
                 drade_log_activity($id, $staffId, 'status_declined');
+                drade_audit('booking_status', 'booking', $id, 'declined');
                 $_SESSION['flash_success'] = 'Booking marked as declined.';
                 break;
 
             case 'cancel':
-                $stmt = $pdo->prepare('UPDATE `bookings` SET `status` = :s WHERE `id` = :id');
+                // Releasing the hold clears hold_expires_at with the status change.
+                $stmt = $pdo->prepare(
+                    'UPDATE `bookings` SET `status` = :s, `hold_expires_at` = NULL WHERE `id` = :id'
+                );
                 $stmt->execute([':s' => 'cancelled', ':id' => $id]);
                 // Audit-log the state change (fail-safe; never blocks the action).
                 drade_log_activity($id, $staffId, 'status_cancelled');
+                drade_audit('booking_status', 'booking', $id, 'cancelled');
                 $_SESSION['flash_success'] = 'Booking marked as cancelled.';
                 break;
 
             case 'refund':
                 // Refunds are admin-only; staff role cannot refund (SPEC 2.4/2.3).
                 drade_require_admin_role('admin');
-                $stmt = $pdo->prepare('UPDATE `bookings` SET `status` = :s WHERE `id` = :id');
+                // Releasing the hold clears hold_expires_at with the status change.
+                $stmt = $pdo->prepare(
+                    'UPDATE `bookings` SET `status` = :s, `hold_expires_at` = NULL WHERE `id` = :id'
+                );
                 $stmt->execute([':s' => 'refunded', ':id' => $id]);
                 // Audit-log the state change (fail-safe; never blocks the action).
                 drade_log_activity($id, $staffId, 'status_refunded');
+                // Record the refunded amount in the audit detail when known.
+                $refundDetail = (int) ($current['amount_kobo'] ?? 0) > 0
+                    ? drade_money_display((int) $current['amount_kobo'], (string) ($current['currency'] ?? 'NGN'))
+                    : null;
+                drade_audit('refund', 'booking', $id, $refundDetail);
                 $_SESSION['flash_success'] = 'Booking marked as refunded.';
                 break;
 
@@ -146,6 +172,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 // Audit-log the price change with its formatted amount (fail-safe).
                 drade_log_activity($id, $staffId, 'price_set', drade_money_display($amountKobo, (string) ($current['currency'] ?? 'NGN')));
+                drade_audit('booking_status', 'booking', $id, 'price_set ' . drade_money_display($amountKobo, (string) ($current['currency'] ?? 'NGN')));
                 break;
 
             case 'staff_note':
@@ -157,6 +184,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // Audit-log the note with a short excerpt (fail-safe; never blocks).
                 $excerpt = $note === '' ? null : mb_substr($note, 0, 120);
                 drade_log_activity($id, $staffId, 'note_added', $excerpt);
+                drade_audit('booking_status', 'booking', $id, 'note_added');
                 $_SESSION['flash_success'] = 'Staff note saved.';
                 break;
 
@@ -180,13 +208,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $authUrl    = (string) $result['data']['authorization_url'];
                 $reference  = (string) $current['reference'];
+                // Refresh the hold so it covers the new link's lifetime; extend only.
+                $linkHours = max(1, (int) drade_setting('payments_hold_expiry_hours', '24'));
                 $upd = $pdo->prepare(
-                    'UPDATE `bookings` SET `gateway` = :gateway, `gateway_ref` = :ref WHERE `id` = :id'
+                    'UPDATE `bookings` SET `gateway` = :gateway, `gateway_ref` = :ref,'
+                    . ' `hold_expires_at` = GREATEST(COALESCE(`hold_expires_at`, NOW()),'
+                    . ' DATE_ADD(NOW(), INTERVAL :hours HOUR)) WHERE `id` = :id'
                 );
-                $upd->execute([':gateway' => 'paystack', ':ref' => $reference, ':id' => $id]);
+                $upd->bindValue(':gateway', 'paystack', PDO::PARAM_STR);
+                $upd->bindValue(':ref', $reference, PDO::PARAM_STR);
+                $upd->bindValue(':hours', $linkHours, PDO::PARAM_INT);
+                $upd->bindValue(':id', $id, PDO::PARAM_INT);
+                $upd->execute();
 
                 // Audit-log the generated link with its gateway reference (fail-safe).
                 drade_log_activity($id, $staffId, 'payment_link_generated', $reference);
+                drade_audit('payment_link_generated', 'booking', $id, $reference);
 
                 $_SESSION['flash_link']    = $authUrl;
                 $_SESSION['flash_success'] = 'Payment link generated.';
@@ -225,6 +262,12 @@ unset($_SESSION['flash_success'], $_SESSION['flash_error'], $_SESSION['flash_lin
 
 $status   = (string) ($booking['status'] ?? 'new');
 $currency = (string) ($booking['currency'] ?? 'NGN');
+
+// A confirmed booking whose hold lapsed is still "confirmed" but no longer blocking.
+$holdExpired = $status === 'confirmed'
+    && isset($booking['hold_expires_at'])
+    && $booking['hold_expires_at'] !== null
+    && strtotime((string) $booking['hold_expires_at']) < time();
 
 // Advisory conflict check for display (does not block).
 $conflict = drade_overlapping_booking(
@@ -392,6 +435,10 @@ $endTime     = drade_h(substr((string) ($booking['end_time'] ?? ''), 0, 5));
         </div>
         <div class="booking-state">
           <span class="status-pill <?= drade_h($pillClass) ?>"><?= drade_h($status) ?></span>
+          <?php if ($holdExpired): ?>
+            <!-- Presentation only: flag a confirmed booking whose hold has lapsed. -->
+            <span class="status-pill status-hold-expired">Hold expired</span>
+          <?php endif; ?>
           <ol class="booking-stepper" aria-label="Booking progress">
             <?php foreach (['Requested', 'Confirmed', 'Paid'] as $stepIndex => $stepLabel): $stepState = $bookingStepState($stepIndex); ?>
               <li class="booking-step<?= $stepState !== '' ? ' is-' . $stepState : '' ?>"<?= $stepState === 'current' ? ' aria-current="step"' : '' ?>><?= drade_h($stepLabel) ?></li>

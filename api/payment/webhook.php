@@ -145,7 +145,8 @@ try {
              SET status = :status,
                  gateway = :gateway,
                  gateway_ref = :gateway_ref,
-                 payment_verified_at = NOW()
+                 payment_verified_at = NOW(),
+                 hold_expires_at = NULL
              WHERE id = :id'
         );
         $upd->execute([
@@ -154,6 +155,9 @@ try {
             ':gateway_ref' => $reference,
             ':id'          => (int) $booking['id'],
         ]);
+
+        // Payment resolves the hold: record the verified flip for the audit trail.
+        drade_audit('payment_verified', 'booking', (int) $booking['id'], $reference);
 
         // Log the paid flip and raise an admin notification; both fail safe.
         drade_log_activity((int) $booking['id'], null, 'paid', drade_money_display($amount) . ' · ' . $reference);

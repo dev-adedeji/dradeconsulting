@@ -320,6 +320,21 @@ a.slot:hover{border-color:var(--line-gold)}
 .legend-swatch.available{background:var(--ok)}
 .legend-swatch.limited{background:var(--warn)}
 .legend-swatch.blocked{background:var(--danger)}
+/* Five-state model (spec 1.8): additive slot + dot + legend classes */
+.cal-dot.requested{background:var(--info)}
+.cal-dot.held{background:var(--warn)}
+.cal-dot.booked{background:var(--ok)}
+.slot.requested{border-left-color:var(--info)}
+.slot.requested .slot-state{color:var(--info)}
+.slot.held{border-left-color:var(--warn);background:var(--warn-bg)}
+.slot.held .slot-state{color:var(--warn)}
+.slot.booked{border-left-color:var(--ok);background:var(--ok-bg)}
+.slot.booked .slot-state{color:var(--ok)}
+.legend-swatch.requested{background:var(--info)}
+.legend-swatch.held{background:var(--warn)}
+.legend-swatch.booked{background:var(--ok)}
+/* Held slot shows remaining hold time under the state label */
+.slot-remaining{font-size:var(--fs-xs);font-weight:600;color:var(--warn);font-variant-numeric:tabular-nums}
 
 /* --- 2.12 Tabbed settings --- */
 .settings-tabs{margin:0 0 24px;padding-bottom:12px;border-bottom:1px solid var(--line-strong)}

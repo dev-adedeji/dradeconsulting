@@ -7,8 +7,9 @@
  * the redirect-after-post pattern with a flash notice.
  *
  * Admin v2 adds a month calendar, a per-day slot grid, and an Edit Availability
- * panel. Day status is derived from bookings (confirmed/paid => limited) and
- * availability_blocks (covering => blocked). All GET state lives in the query
+ * panel. Day status uses the five-state model (spec 1.8): Blocked > Booked >
+ * Held > Requested > Available, derived from bookings (paid, confirmed-in-hold,
+ * new/reviewing) and availability_blocks. All GET state lives in the query
  * string (month, venue, day) so prev/next navigation works without JS.
  */
 
@@ -180,32 +181,50 @@ if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $requestedDay)) {
     }
 }
 
-// ---- v2: derive day status from bookings (limited) + blocks (blocked) ------
-// Bookings that make a day busy: confirmed or paid, for the selected venue.
-$bookingDays = [];   // date => true (has >=1 confirmed/paid booking)
-$bookingTimes = [];  // date => list of [start, end] tuples
-$blockDays = [];     // date => blocked flag
-$blockTimes = [];    // date => list of [start(null=whole day), end, reason]
+// ---- v2.3: derive five-state status from bookings + blocks -----------------
+// One batched, prepared pass over the visible month for the selected venue.
+// State intervals keyed by state: blocked > booked > held > requested.
+$stateTimes = [];   // date => [state => list of [start, end] tuples]
+$dayFlags   = [];   // date => [state => true]  (fast day-level precedence)
 
 try {
     if ($selectedVenueId > 0) {
+        $from = $monthStart->format('Y-m-d');
+        $to   = $monthEnd->format('Y-m-d');
+
+        // Blocking + soft bookings in one prepared read; status decides meaning.
+        // paid => booked (permanent); confirmed within hold => held; new/reviewing => requested.
         $bStmt = $pdo->prepare(
-            'SELECT `booking_date`, `start_time`, `end_time` FROM `bookings`'
-            . ' WHERE `venue_id` = :v AND `status` IN (\'confirmed\', \'paid\')'
+            'SELECT `booking_date`, `start_time`, `end_time`, `status`, `hold_expires_at`'
+            . ' FROM `bookings`'
+            . " WHERE `venue_id` = :v"
+            . " AND `status` IN ('paid', 'confirmed', 'new', 'reviewing')"
             . ' AND `booking_date` BETWEEN :from AND :to'
         );
-        $bStmt->execute([
-            ':v'    => $selectedVenueId,
-            ':from' => $monthStart->format('Y-m-d'),
-            ':to'   => $monthEnd->format('Y-m-d'),
-        ]);
+        $bStmt->execute([':v' => $selectedVenueId, ':from' => $from, ':to' => $to]);
+        $now = new DateTimeImmutable('now');
         foreach ($bStmt->fetchAll() as $row) {
             $d = (string) ($row['booking_date'] ?? '');
             if ($d === '') {
                 continue;
             }
-            $bookingDays[$d] = true;
-            $bookingTimes[$d][] = [
+            $status = (string) ($row['status'] ?? '');
+            $hold   = $row['hold_expires_at'] !== null ? (string) $row['hold_expires_at'] : null;
+
+            if ($status === 'paid') {
+                $state = 'booked';
+            } elseif ($status === 'confirmed'
+                && ($hold === null || new DateTimeImmutable($hold) > $now)) {
+                $state = 'held';
+            } elseif ($status === 'confirmed') {
+                // Expired hold: auto-released on read, contributes nothing.
+                continue;
+            } else {
+                $state = 'requested';
+            }
+
+            $dayFlags[$d][$state] = true;
+            $stateTimes[$d][$state][] = [
                 substr((string) $row['start_time'], 0, 5),
                 substr((string) $row['end_time'], 0, 5),
             ];
@@ -215,11 +234,7 @@ try {
             'SELECT `block_date`, `start_time`, `end_time`, `reason` FROM `availability_blocks`'
             . ' WHERE `venue_id` = :v AND `block_date` BETWEEN :from AND :to'
         );
-        $kStmt->execute([
-            ':v'    => $selectedVenueId,
-            ':from' => $monthStart->format('Y-m-d'),
-            ':to'   => $monthEnd->format('Y-m-d'),
-        ]);
+        $kStmt->execute([':v' => $selectedVenueId, ':from' => $from, ':to' => $to]);
         foreach ($kStmt->fetchAll() as $row) {
             $d = (string) ($row['block_date'] ?? '');
             if ($d === '') {
@@ -227,8 +242,8 @@ try {
             }
             $s = $row['start_time'] !== null ? substr((string) $row['start_time'], 0, 5) : null;
             $e = $row['end_time'] !== null ? substr((string) $row['end_time'], 0, 5) : null;
-            $blockDays[$d] = true;
-            $blockTimes[$d][] = [$s, $e, (string) ($row['reason'] ?? '')];
+            $dayFlags[$d]['blocked'] = true;
+            $stateTimes[$d]['blocked'][] = [$s, $e, (string) ($row['reason'] ?? '')];
         }
     }
 } catch (Throwable $e) {
@@ -236,15 +251,14 @@ try {
 }
 
 /**
- * Derive the status for one date: blocked > limited > available.
- * Blocked wins because a staff block is a hard stop.
+ * Derive one date's state with the spec precedence.
+ * Blocked > Booked > Held > Requested > Available (spec 1.1/1.8).
  */
-$dayStatus = static function (string $date) use ($bookingDays, $blockDays): string {
-    if (!empty($blockDays[$date])) {
-        return 'blocked';
-    }
-    if (!empty($bookingDays[$date])) {
-        return 'limited';
+$dayStatus = static function (string $date) use ($dayFlags): string {
+    foreach (['blocked', 'booked', 'held', 'requested'] as $state) {
+        if (!empty($dayFlags[$date][$state])) {
+            return $state;
+        }
     }
     return 'available';
 };
@@ -268,68 +282,86 @@ for ($i = 0; $i < $totalCells; $i++) {
     ];
 }
 
-// ---- v2: hourly slot grid for the selected day (08:00-20:00) --------------
-// Each hour inherits the day status, but a booking/block covering a specific
-// hour refines it: block covering the hour => blocked; booking covering => limited.
+// ---- v2.3: hourly slot grid for the selected day (08:00-20:00) ------------
+// Each hour takes its own five-state value from the interval lists above.
+// Held hours also report remaining hold time (hold_expires_at - now).
 $slotStartHour = 8;
 $slotEndHour   = 20;
 $slots         = [];
+$nowSlot       = new DateTimeImmutable('now');
 if ($selectedDay !== '') {
-    for ($h = $slotStartHour; $h < $slotEndHour; $h++) {
-        $slotBegin = sprintf('%02d:00', $h);
-        $slotFinish = sprintf('%02d:00', $h + 1);
-        // Slot status is hour-level: block covering => blocked, else booking
-        // covering => limited, else available (not the whole-day status).
-        $state = 'available';
-
-        if (!empty($blockTimes[$selectedDay])) {
-            foreach ($blockTimes[$selectedDay] as $bt) {
-                [$bs, $be] = $bt;
-                // Whole-day block (null times) covers every hour.
-                if ($bs === null || $be === null) {
-                    $state = 'blocked';
-                    break;
-                }
-                if ($bs < $slotFinish && $be > $slotBegin) {
-                    $state = 'blocked';
-                    break;
-                }
-            }
+    // Earliest future hold expiry for this day, used for the "Nh left" label.
+    $holdLeftHours = null;
+    try {
+        $hStmt = $pdo->prepare(
+            'SELECT MIN(`hold_expires_at`) AS next_hold FROM `bookings`'
+            . " WHERE `venue_id` = :v AND `booking_date` = :d"
+            . " AND `status` = 'confirmed'"
+            . ' AND (`hold_expires_at` IS NULL OR `hold_expires_at` > NOW())'
+        );
+        $hStmt->execute([':v' => $selectedVenueId, ':d' => $selectedDay]);
+        $nextHold = $hStmt->fetchColumn();
+        if (is_string($nextHold) && $nextHold !== '') {
+            $expiresIn = $nowSlot->diff(new DateTimeImmutable($nextHold));
+            $holdLeftHours = max(0, (int) ceil($expiresIn->s / 3600 + $expiresIn->i / 60 + $expiresIn->h + $expiresIn->d * 24));
         }
-        if ($state !== 'blocked' && !empty($bookingTimes[$selectedDay])) {
-            foreach ($bookingTimes[$selectedDay] as $rt) {
-                [$rs, $re] = $rt;
-                if ($rs < $slotFinish && $re > $slotBegin) {
-                    $state = 'limited';
-                    break;
+    } catch (Throwable $e) {
+        drade_log_error('availability hold window failed: ' . $e->getMessage());
+    }
+
+    for ($h = $slotStartHour; $h < $slotEndHour; $h++) {
+        $slotBegin  = sprintf('%02d:00', $h);
+        $slotFinish = sprintf('%02d:00', $h + 1);
+
+        // Hour-level state: strongest interval covering this hour wins.
+        $state = 'available';
+        foreach (['blocked', 'booked', 'held', 'requested'] as $candidate) {
+            if (empty($stateTimes[$selectedDay][$candidate])) {
+                continue;
+            }
+            foreach ($stateTimes[$selectedDay][$candidate] as $iv) {
+                [$ivS, $ivE] = $iv;
+                // Whole-day block (null times) covers every hour.
+                if ($ivS === null || $ivE === null) {
+                    $state = $candidate;
+                    break 2;
+                }
+                if ($ivS < $slotFinish && $ivE > $slotBegin) {
+                    $state = $candidate;
+                    break 2;
                 }
             }
         }
 
         $slots[] = [
-            'start' => $slotBegin,
-            'end'   => $slotFinish,
-            'state' => $state,
+            'start'     => $slotBegin,
+            'end'       => $slotFinish,
+            'state'     => $state,
+            'remaining' => ($state === 'held' && $holdLeftHours !== null) ? $holdLeftHours : null,
         ];
     }
 }
 
 $statusLabels = [
     'available' => 'Available',
-    'limited'   => 'Limited',
+    'requested' => 'Requested',
+    'held'      => 'Held',
+    'booked'    => 'Booked',
     'blocked'   => 'Blocked',
 ];
 
-// Labels for calendar dots (max 3 shown per day per spec).
+// Labels for calendar dots: strongest-first, up to 3 per day (spec 1.8).
 function drade_cal_dots(string $status, array $labels): array
 {
-    // v2 helper: dots encode status without relying on colour alone (aria).
-    $order = ['blocked', 'limited', 'available'];
+    // v2.3 helper: dots encode state without relying on colour alone (aria-label).
+    $order = ['blocked', 'booked', 'held', 'requested', 'available'];
     $out = [];
     foreach ($order as $key) {
         if ($key === $status) {
             $out[] = ['class' => $key, 'label' => $labels[$key]];
-            break;
+            if (count($out) >= 3) {
+                break;
+            }
         }
     }
     return $out;
@@ -440,10 +472,12 @@ require __DIR__ . '/partials/header.php';
       <?php endforeach; ?>
     </div>
 
-    <!-- Legend: text + colour so status is never colour-alone -->
+    <!-- Legend: five states, each with text so state is never colour-alone -->
     <div class="legend" aria-label="Status legend">
       <span class="legend-item"><span class="legend-swatch available" aria-hidden="true"></span>Available</span>
-      <span class="legend-item"><span class="legend-swatch limited" aria-hidden="true"></span>Limited — confirmed or paid booking</span>
+      <span class="legend-item"><span class="legend-swatch requested" aria-hidden="true"></span>Requested — enquiry, does not block</span>
+      <span class="legend-item"><span class="legend-swatch held" aria-hidden="true"></span>Held — confirmed, awaiting payment, expires</span>
+      <span class="legend-item"><span class="legend-swatch booked" aria-hidden="true"></span>Booked — paid</span>
       <span class="legend-item"><span class="legend-swatch blocked" aria-hidden="true"></span>Blocked</span>
     </div>
 
@@ -458,6 +492,10 @@ require __DIR__ . '/partials/header.php';
           <?php foreach ($slots as $slot): ?>
             <?php
               $slotLabel = $statusLabels[$slot['state']];
+              // Held hours report the remaining hold window next to the state.
+              $slotAria  = $slot['state'] === 'held' && $slot['remaining'] !== null
+                  ? $slotLabel . ' - ' . $slot['remaining'] . 'h left'
+                  : $slotLabel;
               // Slot links carry modal prefill hooks; href stays the no-JS fallback.
               $slotUrl   = drade_avail_url('availability.php', [
                   'venue' => $selectedVenueId ?: null,
@@ -472,9 +510,12 @@ require __DIR__ . '/partials/header.php';
                data-modal-date="<?= drade_h($selectedDay) ?>"
                data-modal-start="<?= drade_h($slot['start']) ?>"
                data-modal-end="<?= drade_h($slot['end']) ?>"
-               aria-label="<?= drade_h($slot['start'] . ' to ' . $slot['end'] . ' — ' . $slotLabel) ?>">
+               aria-label="<?= drade_h($slot['start'] . ' to ' . $slot['end'] . ' — ' . $slotAria) ?>">
               <span class="slot-time"><?= drade_h($slot['start']) ?>&ndash;<?= drade_h($slot['end']) ?></span>
               <span class="slot-state"><?= drade_h($slotLabel) ?></span>
+              <?php if ($slot['state'] === 'held' && $slot['remaining'] !== null): ?>
+                <span class="slot-remaining">Held &middot; <?= drade_h((string) $slot['remaining']) ?>h left</span>
+              <?php endif; ?>
             </a>
           <?php endforeach; ?>
         </div>

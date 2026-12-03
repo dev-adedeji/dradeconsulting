@@ -73,7 +73,8 @@ if ($reference !== '' && preg_match('/^[A-Za-z0-9._-]{4,80}$/', $reference)) {
                              SET status = :status,
                                  gateway = :gateway,
                                  gateway_ref = :gateway_ref,
-                                 payment_verified_at = NOW()
+                                 payment_verified_at = NOW(),
+                                 hold_expires_at = NULL
                              WHERE id = :id AND status <> :paid'
                         );
                         $upd->execute([
@@ -83,6 +84,9 @@ if ($reference !== '' && preg_match('/^[A-Za-z0-9._-]{4,80}$/', $reference)) {
                             ':id'          => (int) $booking['id'],
                             ':paid'        => 'paid',
                         ]);
+
+                        // Mirror the webhook: payment resolves the hold; record audit.
+                        drade_audit('payment_verified', 'booking', (int) $booking['id'], $reference);
 
                         try {
                             $to = (string) ($booking['customer_email'] ?? '');

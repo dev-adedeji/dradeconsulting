@@ -113,9 +113,12 @@ $hasSlot = ($date !== '' && drade_valid_time($start) && drade_valid_time($end) &
 
 $overlapping = false;
 $blocked     = false;
+$state       = null;
 if ($hasSlot) {
     $overlapping = drade_overlapping_booking((int) $venue['id'], $date, $start, $end) !== null;
     $blocked     = drade_blocked_slot((int) $venue['id'], $date, $start, $end) !== null;
+    // Derive five-state label; 'requested' is soft and never blocks.
+    $state       = drade_slot_state((int) $venue['id'], $date, $start, $end);
 }
 
 drade_json([
@@ -127,6 +130,8 @@ drade_json([
         'price_unit' => (string) ($venue['price_unit'] ?? 'flat'),
     ],
     'available'     => $hasSlot ? (!$overlapping && !$blocked) : true,
+    // Requested enquiry stays available; held/booked/blocked do not.
+    'state'         => $state,
     'blocked'       => $blocked ? [['date' => $date, 'start' => $start, 'end' => $end]] : [],
     'overlapping'   => $overlapping,
 ]);
