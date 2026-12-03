@@ -142,14 +142,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $setConfirmed = in_array($newStatus, ['new', 'reviewing'], true);
 
                 $sql = 'UPDATE `bookings` SET `amount_kobo` = :amount, `price_set_at` = NOW()';
-                $params = [':amount' => $amountKobo, ':id' => $id];
                 if ($setConfirmed) {
-                    $sql .= ', `status` = :status';
-                    $params[':status'] = 'confirmed';
+                    // Confirming via price must set a hold window, not hold forever.
+                    $sql .= ', `status` = :status, `hold_expires_at` = DATE_ADD(NOW(), INTERVAL :hours HOUR)';
                 }
                 $sql .= ' WHERE `id` = :id';
                 $stmt = $pdo->prepare($sql);
-                $stmt->execute($params);
+                $stmt->bindValue(':amount', $amountKobo, PDO::PARAM_INT);
+                $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+                if ($setConfirmed) {
+                    $stmt->bindValue(':status', 'confirmed', PDO::PARAM_STR);
+                    // Bind as int so INTERVAL is never interpolated into SQL.
+                    $stmt->bindValue(':hours', max(1, (int) drade_setting('payments_hold_expiry_hours', '24')), PDO::PARAM_INT);
+                }
+                $stmt->execute();
 
                 $conflict = drade_overlapping_booking(
                     (int) $current['venue_id'],
