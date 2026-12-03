@@ -28,11 +28,11 @@ if (!function_exists('drade_rate_limit')) {
         $dir    = (is_array($config) && isset($config['private_dir']) && is_string($config['private_dir']))
             ? $config['private_dir'] : '';
         if ($dir === '' || strpos($dir, 'CHANGE_ME') !== false) {
-            return true; // Not configured: fail open.
+            return false; // Not configured: fail closed to block abuse.
         }
         $dir = rtrim($dir, '/\\');
         if (!is_dir($dir) || !is_writable($dir)) {
-            return true; // Fail open.
+            return false; // Store unavailable: fail closed.
         }
 
         $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
@@ -47,7 +47,7 @@ if (!function_exists('drade_rate_limit')) {
 
         $fh = @fopen($file, 'c+b');
         if ($fh === false) {
-            return true; // Fail open.
+            return false; // Cannot open store: fail closed.
         }
 
         $allowed = false;
