@@ -24,6 +24,14 @@ if (isset($_GET['ref']) && is_string($_GET['ref'])) {
     $reference = trim((string) $_GET['reference']);
 }
 
+// Shareable links carry the unguessable token; it must match the booking row.
+$token = '';
+if (isset($_GET['t']) && is_string($_GET['t'])) {
+    $token = trim((string) $_GET['t']);
+} elseif (isset($_GET['token']) && is_string($_GET['token'])) {
+    $token = trim((string) $_GET['token']);
+}
+
 $booking    = null;
 $venueName  = '';
 $amountLabel = '';
@@ -31,18 +39,21 @@ $dateTime   = '';
 $state      = 'missing'; // missing | invalid | notfound | paid | awaiting | ready | error
 $errorMsg   = '';
 
-if ($reference === '' || !preg_match('/^[A-Za-z0-9._-]{4,80}$/', $reference)) {
+if ($reference === '' || !preg_match('/^[A-Za-z0-9._-]{4,80}$/', $reference)
+    || $token === '' || !preg_match('/^[A-Fa-f0-9]{16,64}$/', $token)) {
+    // A missing/malformed link is treated the same as not-found: no booking data.
     $state = 'invalid';
 } else {
     try {
         $pdo  = drade_db();
+        // Reference alone is enumerable; the token is required to resolve the row.
         $stmt = $pdo->prepare(
             'SELECT b.*, v.name AS venue_name
              FROM bookings b
              JOIN venues v ON v.id = b.venue_id
-             WHERE b.reference = :reference LIMIT 1'
+             WHERE b.reference = :reference AND b.payment_token = :token LIMIT 1'
         );
-        $stmt->execute([':reference' => $reference]);
+        $stmt->execute([':reference' => $reference, ':token' => $token]);
         $booking = $stmt->fetch();
 
         if ($booking) {
@@ -83,7 +94,8 @@ if ($reference === '' || !preg_match('/^[A-Za-z0-9._-]{4,80}$/', $reference)) {
                 $state = 'awaiting';
             }
         } else {
-            $state = 'notfound';
+            // No row for this reference+token: hide which half failed.
+            $state = 'invalid';
         }
     } catch (Throwable $e) {
         drade_log_error('pay.php error: ' . $e->getMessage());
@@ -160,7 +172,7 @@ if ($booking) {
       <?php elseif ($state === 'notfound'): ?>
         <p style="color:#b9bab9;line-height:1.85;margin:0;">We could not find a booking with that reference. Please check the link in your email, or contact us and we will help.</p>
       <?php elseif ($state === 'invalid'): ?>
-        <p style="color:#b9bab9;line-height:1.85;margin:0;">This payment link is incomplete. Please use the link provided in your booking email, or contact us.</p>
+        <p style="color:#b9bab9;line-height:1.85;margin:0;">This payment link is invalid or has expired. Please use the link provided in your booking email, or contact us.</p>
       <?php else: ?>
         <p style="color:#b9bab9;line-height:1.85;margin:0;"><?= drade_h($errorMsg !== '' ? $errorMsg : 'We could not start the payment right now. Please try again later.') ?></p>
       <?php endif; ?>
@@ -182,7 +194,7 @@ if ($booking) {
       <?php endif; ?>
 
       <?php if ($state === 'paid'): ?>
-        <p class="pay-actions"><a class="button button-gold" href="booking-thank-you.php?ref=<?= drade_h(rawurlencode($reference)) ?>">View booking details <span aria-hidden="true">&#8599;</span></a></p>
+        <p class="pay-actions"><a class="button button-gold" href="booking-thank-you.php?ref=<?= drade_h(rawurlencode($reference)) ?>&amp;t=<?= drade_h(rawurlencode($token)) ?>">View booking details <span aria-hidden="true">&#8599;</span></a></p>
       <?php elseif ($state === 'ready'): ?>
         <p class="pay-actions"><a class="button button-gold" href="<?= drade_h($url ?? '#') ?>">Continue to payment <span aria-hidden="true">&#8599;</span></a></p>
       <?php endif; ?>
@@ -192,7 +204,9 @@ if ($booking) {
       <?php endif; ?>
       <p class="pay-note"><i aria-hidden="true">&#128274;</i><span>Payments are processed securely by Paystack. Your card details are never seen or stored by us.</span></p>
       <div class="pay-actions">
-        <a class="underline-link" href="booking-thank-you.php?ref=<?= drade_h(rawurlencode($reference)) ?>">Booking status &#8599;</a>
+        <?php if ($booking): ?>
+          <a class="underline-link" href="booking-thank-you.php?ref=<?= drade_h(rawurlencode($reference)) ?>&amp;t=<?= drade_h(rawurlencode($token)) ?>">Booking status &#8599;</a>
+        <?php endif; ?>
         <a class="underline-link" href="index.html">Return home &#8599;</a>
       </div>
     </div>

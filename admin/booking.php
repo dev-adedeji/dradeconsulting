@@ -227,11 +227,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $upd->bindValue(':id', $id, PDO::PARAM_INT);
                 $upd->execute();
 
+                // Legacy rows may predate payment_token: issue+store one on demand.
+                $token = (string) ($current['payment_token'] ?? '');
+                if ($token === '') {
+                    $token = drade_payment_token();
+                    $tokStmt = $pdo->prepare('UPDATE `bookings` SET `payment_token` = :t WHERE `id` = :id');
+                    $tokStmt->execute([':t' => $token, ':id' => $id]);
+                }
+
+                // Shareable customer link goes through pay.php, gated by the token.
+                $offerLink = 'pay.php?ref=' . rawurlencode($reference) . '&t=' . rawurlencode($token);
+
                 // Audit-log the generated link with its gateway reference (fail-safe).
                 drade_log_activity($id, $staffId, 'payment_link_generated', $reference);
                 drade_audit('payment_link_generated', 'booking', $id, $reference);
 
-                $_SESSION['flash_link']    = $authUrl;
+                $_SESSION['flash_link']    = $offerLink;
                 $_SESSION['flash_success'] = 'Payment link generated.';
                 break;
 
@@ -275,6 +286,29 @@ $holdExpired = $status === 'confirmed'
     && $booking['hold_expires_at'] !== null
     && strtotime((string) $booking['hold_expires_at']) < time();
 
+// Legacy rows may predate payment_token: issue+store one on demand for shareable links.
+$payToken = (string) ($booking['payment_token'] ?? '');
+if ($payToken === '' && in_array($status, ['confirmed', 'paid'], true)) {
+    try {
+        $payToken = drade_payment_token();
+        $tokUpd = $pdo->prepare('UPDATE `bookings` SET `payment_token` = :t WHERE `id` = :id AND `payment_token` IS NULL');
+        $tokUpd->execute([':t' => $payToken, ':id' => $id]);
+        if ($tokUpd->rowCount() === 0) {
+            // Another request won the race; re-read the stored token.
+            $booking = $loadBooking($pdo, $id) ?? $booking;
+            $payToken = (string) ($booking['payment_token'] ?? '');
+        }
+    } catch (Throwable $e) {
+        drade_log_error('payment token issue failed: ' . $e->getMessage());
+        $payToken = '';
+    }
+}
+
+// Shareable pay.php link (token-gated) for the copy card + WhatsApp prefilled text.
+$payLink = $payToken !== ''
+    ? 'pay.php?ref=' . rawurlencode((string) $booking['reference']) . '&t=' . rawurlencode($payToken)
+    : '';
+
 // Advisory conflict check for display (does not block).
 $conflict = drade_overlapping_booking(
     (int) $booking['venue_id'],
@@ -291,6 +325,10 @@ $whatsappLink    = '';
 if ($whatsappEnabled && $whatsappNumber !== '') {
     $waText = 'Hello ' . (string) $booking['customer_name'] . ', this is Drade Consulting '
         . 'about your booking request ' . (string) $booking['reference'] . '.';
+    // Include the token-gated pay link so the customer can pay straight from chat.
+    if ($payLink !== '') {
+        $waText .= ' You can pay securely here: ' . drade_base_url() . '/' . $payLink;
+    }
     $whatsappLink = 'https://wa.me/' . rawurlencode($whatsappNumber) . '?text=' . rawurlencode($waText);
 }
 
@@ -407,15 +445,19 @@ $endTime     = drade_h(substr((string) ($booking['end_time'] ?? ''), 0, 5));
   <div class="notice error" role="alert"><?= drade_h($flashError) ?></div>
 <?php endif; ?>
 
-<?php if ($flashLink !== ''): ?>
+<?php
+// Show the freshly generated link, else fall back to the persistent token link.
+$shareLink = $flashLink !== '' ? $flashLink : $payLink;
+?>
+<?php if ($shareLink !== ''): ?>
   <div class="record-detail booking-link-card">
-    <h3 class="booking-card-title">Payment link ready</h3>
-    <label for="paymentLink">Paystack payment link
-      <input id="paymentLink" type="text" readonly value="<?= drade_h($flashLink) ?>">
+    <h3 class="booking-card-title"><?= $flashLink !== '' ? 'Payment link ready' : 'Customer payment link' ?></h3>
+    <label for="paymentLink">Secure payment link (includes access token)
+      <input id="paymentLink" type="text" readonly value="<?= drade_h(drade_base_url() . '/' . $shareLink) ?>">
     </label>
     <div class="action-row">
       <button class="btn" type="button" data-copy="#paymentLink">Copy link</button>
-      <a class="btn btn-outline" href="<?= drade_h($flashLink) ?>" target="_blank" rel="noopener">Open payment page</a>
+      <a class="btn btn-outline" href="<?= drade_h(drade_base_url() . '/' . $shareLink) ?>" target="_blank" rel="noopener">Open payment page</a>
     </div>
   </div>
 <?php endif; ?>

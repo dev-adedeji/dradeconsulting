@@ -180,17 +180,19 @@ $pdo = drade_db();
 $sql = 'INSERT INTO bookings
         (reference, venue_id, booking_date, start_time, end_time, guests,
          customer_name, customer_email, customer_phone, purpose, notes,
-         amount_kobo, currency, status)
+         amount_kobo, currency, status, payment_token)
         VALUES
         (:reference, :venue_id, :booking_date, :start_time, :end_time, :guests,
          :customer_name, :customer_email, :customer_phone, :purpose, :notes,
-         0, :currency, :status)';
+         0, :currency, :status, :payment_token)';
 
 $reference = '';
 $inserted  = false;
 
 for ($attempt = 0; $attempt < 2; $attempt++) {
     $reference = drade_ref();
+    // Fresh unguessable token gates the public pay/thank-you links (not the API).
+    $paymentToken = drade_payment_token();
     try {
         $stmt = $pdo->prepare($sql);
         $stmt->execute([
@@ -207,6 +209,7 @@ for ($attempt = 0; $attempt < 2; $attempt++) {
             ':notes'          => $notes !== '' ? $notes : null,
             ':currency'       => 'NGN',
             ':status'         => 'new',
+            ':payment_token'  => $paymentToken,
         ]);
         $inserted = true;
         break;

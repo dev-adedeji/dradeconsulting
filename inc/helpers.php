@@ -38,6 +38,18 @@ function drade_ref(): string
 }
 
 /**
+ * Generate an unguessable per-booking payment token (48 hex chars).
+ *
+ * Random (not derived from the reference) so guessing a reference cannot
+ * grant access to a public payment or confirmation page. Fits VARCHAR(64).
+ */
+function drade_payment_token(): string
+{
+    // 24 random bytes -> 48 hex chars; fixed width fits VARCHAR(64) exactly.
+    return bin2hex(random_bytes(24));
+}
+
+/**
  * Format a kobo amount as major units with a currency prefix.
  *
  * @param int    $kobo     Amount in the minor unit (kobo for NGN, cents for USD).

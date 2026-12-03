@@ -26,6 +26,15 @@ if (isset($_GET['reference']) && is_string($_GET['reference'])) {
     $reference = trim((string) $_GET['trxref']);
 }
 
+// Optional token: the gateway return only carries the reference, so keep
+// resolving by reference, but enforce the token when the link supplies one.
+$token = '';
+if (isset($_GET['t']) && is_string($_GET['t'])) {
+    $token = trim((string) $_GET['t']);
+} elseif (isset($_GET['token']) && is_string($_GET['token'])) {
+    $token = trim((string) $_GET['token']);
+}
+
 $success     = false;
 $booking     = null;
 $amountLabel = '';
@@ -36,13 +45,21 @@ $showRetry   = false;
 if ($reference !== '' && preg_match('/^[A-Za-z0-9._-]{4,80}$/', $reference)) {
     try {
         $pdo  = drade_db();
-        $stmt = $pdo->prepare(
-            'SELECT b.*, v.name AS venue_name
+        // Reference-only for the gateway return; add the token when present.
+        $useToken = $token !== '' && preg_match('/^[A-Fa-f0-9]{16,64}$/', $token) === 1;
+        $sql = 'SELECT b.*, v.name AS venue_name
              FROM bookings b
              JOIN venues v ON v.id = b.venue_id
-             WHERE b.reference = :reference LIMIT 1'
-        );
-        $stmt->execute([':reference' => $reference]);
+             WHERE b.reference = :reference';
+        if ($useToken) {
+            $sql .= ' AND b.payment_token = :token';
+        }
+        $stmt = $pdo->prepare($sql . ' LIMIT 1');
+        $params = [':reference' => $reference];
+        if ($useToken) {
+            $params[':token'] = $token;
+        }
+        $stmt->execute($params);
         $booking = $stmt->fetch();
 
         if ($booking) {

@@ -55,14 +55,21 @@
   }
   $$('[data-watch]').forEach(btn => btn.addEventListener('click', () => watchVideo(btn.dataset.watch, btn.dataset.videotitle || 'Drade Consulting Film', btn)));
   function closeVideo() { const player = $('#lightboxVideo'); player.pause(); player.removeAttribute('src'); player.load(); videoDialog.close(); previousFocus?.focus?.(); }
-  $('[data-close-video]').addEventListener('click', closeVideo);
-  videoDialog.addEventListener('click', e => { if (e.target === videoDialog) closeVideo(); });
-  videoDialog.addEventListener('close', () => { const player=$('#lightboxVideo'); player.pause(); player.removeAttribute('src');player.load();previousFocus?.focus?.(); });
+  // Video lightbox exists only on pages that embed it (e.g. homepage). Guard
+  // so pages without it (reserve) don't throw and break the mobile menu.
+  if (videoDialog && $('#lightboxVideo') && $('[data-close-video]')) {
+    $('[data-close-video]').addEventListener('click', closeVideo);
+    videoDialog.addEventListener('click', e => { if (e.target === videoDialog) closeVideo(); });
+    videoDialog.addEventListener('close', () => { const player=$('#lightboxVideo'); player.pause(); player.removeAttribute('src');player.load();previousFocus?.focus?.(); });
+  }
   const menuButton = $('.mobile-toggle'); const menu = $('#mobile-menu');
   function closeMenu(){menu.hidden=true;menuButton.setAttribute('aria-expanded','false');}
-  menuButton.addEventListener('click',()=>{const opening=menu.hidden;menu.hidden=!opening;menuButton.setAttribute('aria-expanded',String(opening));});
-  $$('#mobile-menu a').forEach(a=>a.addEventListener('click',closeMenu));
-  window.addEventListener('resize',()=>{if(window.innerWidth>900) closeMenu();});
+  // Bind the mobile menu only when both parts are present on this page.
+  if (menuButton && menu) {
+    menuButton.addEventListener('click',()=>{const opening=menu.hidden;menu.hidden=!opening;menuButton.setAttribute('aria-expanded',String(opening));});
+    $$('#mobile-menu a').forEach(a=>a.addEventListener('click',closeMenu));
+    window.addEventListener('resize',()=>{if(window.innerWidth>900) closeMenu();});
+  }
   // Accessibility: a static layout remains legible where IntersectionObserver is unavailable.
   if ('IntersectionObserver' in window) {
     const observer = new IntersectionObserver(entries=>{entries.forEach(entry=>{if(entry.isIntersecting){entry.target.classList.add('is-visible');observer.unobserve(entry.target);}});},{threshold:.08,rootMargin:'0px 0px -12px 0px'});
@@ -128,7 +135,7 @@
     }
   }); */
   // Real contact submit via API.
-  contactForm.addEventListener('submit', async e=>{
+  if (contactForm) contactForm.addEventListener('submit', async e=>{
     e.preventDefault();
     if(!contactForm.reportValidity()) return;
     displayResponse('#contactFeedback','Sending your message...',false);

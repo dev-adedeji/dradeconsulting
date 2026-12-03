@@ -20,18 +20,30 @@ if (isset($_GET['ref']) && is_string($_GET['ref'])) {
     $reference = trim((string) $_GET['reference']);
 }
 
+// Shareable links carry the unguessable token; it must match the booking row.
+$token = '';
+if (isset($_GET['t']) && is_string($_GET['t'])) {
+    $token = trim((string) $_GET['t']);
+} elseif (isset($_GET['token']) && is_string($_GET['token'])) {
+    $token = trim((string) $_GET['token']);
+}
+
 $booking = null;
-if ($reference !== '' && preg_match('/^[A-Za-z0-9._-]{4,80}$/', $reference)) {
+$linkValid = $reference !== '' && preg_match('/^[A-Za-z0-9._-]{4,80}$/', $reference)
+    && $token !== '' && preg_match('/^[A-Fa-f0-9]{16,64}$/', $token);
+if ($linkValid) {
     try {
         $pdo  = drade_db();
+        // Require the token so a guessed reference cannot expose booking data.
         $stmt = $pdo->prepare(
             'SELECT b.*, v.name AS venue_name
              FROM bookings b
              JOIN venues v ON v.id = b.venue_id
-             WHERE b.reference = :reference LIMIT 1'
+             WHERE b.reference = :reference AND b.payment_token = :token LIMIT 1'
         );
-        $stmt->execute([':reference' => $reference]);
-        $booking = $stmt->fetch();
+        $stmt->execute([':reference' => $reference, ':token' => $token]);
+        $row = $stmt->fetch();
+        $booking = $row === false ? null : $row; // fetch() returns false, not null.
     } catch (Throwable $e) {
         drade_log_error('booking-thank-you error: ' . $e->getMessage());
     }
@@ -48,6 +60,9 @@ $isConfirmed = in_array($status, ['confirmed', 'paid'], true);
 $message = 'Thank you. We have received your booking request and will confirm availability and price shortly.';
 if ($isPaid)        { $message = 'Thank you. Your payment has been received and your booking is confirmed.'; }
 elseif ($isConfirmed){ $message = 'Your booking is confirmed. You can complete payment using the secure link we sent you.'; }
+
+// A missing token, bad token, or unknown reference all render the generic page.
+$invalidLink = (!$linkValid) || ($booking === null);
 
 $waEnabled = (string) drade_setting('whatsapp_enabled', '0') === '1';
 $waNumber  = preg_replace('/[^0-9]/', '', (string) drade_setting('whatsapp_number', ''));
@@ -99,7 +114,9 @@ if ($booking) {
       <p class="pay-status <?= $chipClass ?>"><i aria-hidden="true"><?= $chipIcon ?></i><?= drade_h($chipLabel) ?></p>
       <p style="color:#b9bab9;line-height:1.85;margin:0;"><?= drade_h($message) ?></p>
 
-      <?php if ($booking): ?>
+      <?php if ($invalidLink): ?>
+        <p style="color:#b9bab9;line-height:1.85;margin:22px 0 0;">This booking link is invalid or has expired. Please use the link provided in your booking email, or contact us and we will help.</p>
+      <?php else: ?>
       <!-- Shared summary card -->
       <div class="pay-panel">
         <div class="pay-row"><span>Reference</span><strong><?= drade_h($reference) ?></strong></div>
@@ -114,18 +131,14 @@ if ($booking) {
         <?php endif; ?>
         <div class="pay-row"><span>Status</span><strong><?= drade_h(ucfirst($status)) ?></strong></div>
       </div>
-      <?php elseif ($reference !== ''): ?>
-        <div class="pay-panel"><div class="pay-row"><span>Reference</span><strong><?= drade_h($reference) ?></strong></div></div>
-      <?php else: ?>
-        <p style="color:#b9bab9;">No booking reference was provided.</p>
       <?php endif; ?>
 
-      <?php if ($isConfirmed && !$isPaid && $amountKobo > 0): ?>
-        <p class="pay-actions" style="margin-top:0;"><a class="button button-gold" href="pay.php?ref=<?= drade_h(rawurlencode($reference)) ?>">Pay now <span aria-hidden="true">&#8599;</span></a></p>
+      <?php if (!$invalidLink && $isConfirmed && !$isPaid && $amountKobo > 0): ?>
+        <p class="pay-actions" style="margin-top:0;"><a class="button button-gold" href="pay.php?ref=<?= drade_h(rawurlencode($reference)) ?>&amp;t=<?= drade_h(rawurlencode((string) ($booking['payment_token'] ?? ''))) ?>">Pay now <span aria-hidden="true">&#8599;</span></a></p>
       <?php endif; ?>
 
       <div class="pay-actions">
-        <?php if ($whatsappLink !== ''): ?>
+        <?php if (!$invalidLink && $whatsappLink !== ''): ?>
           <a class="underline-link" href="<?= drade_h($whatsappLink) ?>" target="_blank" rel="noopener">Chat with us on WhatsApp &#8599;</a>
         <?php endif; ?>
         <a class="underline-link" href="index.html">Return home &#8599;</a>

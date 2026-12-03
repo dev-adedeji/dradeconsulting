@@ -34,10 +34,17 @@ function drade_private_dir(): ?string
  */
 function drade_client_ip(): string
 {
+    // Trust REMOTE_ADDR first: forwarded headers are client-spoofable and would
+    // let an attacker bypass per-IP throttling/lockout. Only fall back when absent.
+    $remote = $_SERVER['REMOTE_ADDR'] ?? null;
+    if (is_string($remote) && trim($remote) !== '') {
+        return trim($remote);
+    }
+
+    // No REMOTE_ADDR (e.g. some CLI/cron contexts): best-effort forwarded value.
     $candidates = [
         $_SERVER['HTTP_CF_CONNECTING_IP'] ?? null,
         $_SERVER['HTTP_X_FORWARDED_FOR'] ?? null,
-        $_SERVER['REMOTE_ADDR'] ?? null,
     ];
 
     foreach ($candidates as $candidate) {
