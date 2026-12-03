@@ -56,11 +56,14 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
   <header class="site-header" id="top">
     <div class="nav-shell container">
       <a class="brand" href="index.html" aria-label="Drade Consulting, home"><img src="assets/images/drade-logo-transparent.png" alt="Drade Consulting" width="153" height="85" /></a>
+      <nav class="desktop-nav" aria-label="Main navigation"><a href="index.html#about">About us</a><a href="index.html#services">Our expertise</a><a href="index.html#spaces">Our spaces</a><a href="index.html#stories">Our story</a><a href="index.html#contact">Contact</a></nav>
       <div class="nav-actions">
         <a class="header-phone" href="tel:+2347055555987" aria-label="Call Drade Consulting">+234 705 555 5987</a>
-        <a class="button button-gold button-small" href="index.html#spaces">Back to home <span aria-hidden="true">&#8599;</span></a>
+        <a class="button button-gold button-small" href="index.html#spaces">Book a space <span aria-hidden="true">&#8599;</span></a>
+        <button class="mobile-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Toggle menu"><span></span><span></span><span></span></button>
       </div>
     </div>
+    <nav class="mobile-menu" id="mobile-menu" aria-label="Mobile navigation" hidden><a href="index.html#about">About us</a><a href="index.html#services">Our expertise</a><a href="index.html#spaces">Our spaces</a><a href="index.html#stories">Our story</a><a href="index.html#contact">Contact</a></nav>
   </header>
 
   <main>
@@ -176,5 +179,6 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
 
   <div class="toast" id="siteToast" role="status" aria-live="polite" hidden></div>
   <script defer src="assets/booking.js?v=2"></script>
+  <script defer src="assets/site.js?v=2"></script>
 </body>
 </html>
