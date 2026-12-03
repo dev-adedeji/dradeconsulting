@@ -458,3 +458,119 @@ html:not(.js) [data-modal-open]{display:none}
   .kpi{padding:16px}
   .modal-card{padding:18px 16px 20px}
 }
+
+/* =============================================================================
+   Admin v2.2 - alignment + responsive fixes.
+   1) Data table: no mid-value wraps (Date & Time), stable column widths, one
+      consistent vertical-align. 2) Booking hero: status pill + stepper are a
+      right-aligned unit top-aligned with the identity block. 3) Responsive
+      hardening across 1440/1280/1024/900/768/600/390 (no horizontal overflow).
+   ============================================================================= */
+
+/* --- 1. Data table alignment -------------------------------------------------
+   All cells share one baseline: single-line cells centre, multi-line cells
+   top-align. Rows are driven by the tallest cell (now the 2-line customer /
+   date cell), so a shared vertical-align keeps every cell on the same rule. */
+.data-table td{vertical-align:middle}
+.data-table .cell-ref,
+.data-table .cell-amount,
+.data-table .cell-when,
+.data-table .cell-when-date,
+.data-table .cell-when-time,
+.data-table .cell-space,
+.data-table .cell-customer strong{white-space:nowrap}
+/* Date & Time: two intentional lines (date, then time), each non-breaking. */
+.cell-when-date,
+.cell-when-time{display:block}
+.cell-when-time{font-size:var(--fs-sm)}
+/* Customer email is the one long field allowed to wrap so it never forces the
+   table wider than the wrapper (keeps page free of horizontal scroll). */
+.cell-customer{white-space:normal;overflow-wrap:anywhere;min-width:0}
+/* Space names may be long; allow a gentle wrap rather than dictating width. */
+.cell-space{white-space:normal;overflow-wrap:anywhere}
+/* Stable column widths so columns stop jittering between rows. table-layout
+   auto + nowrap key cells + max-widths on the wrappable text columns. */
+.data-table .cell-ref{width:1%;}
+.data-table .cell-customer{max-width:240px}
+.data-table .cell-space{max-width:230px}
+.data-table .cell-when{width:1%}
+.data-table .cell-amount{width:1%;text-align:right}
+.data-table th:nth-child(5),.data-table td:nth-child(5){width:1%;text-align:center} /* Guests */
+.data-table th:nth-child(6),.data-table td:nth-child(6){text-align:right}          /* Amount */
+.data-table th:nth-child(7),.data-table td:nth-child(7){width:1%}                  /* Status */
+.data-table th:nth-child(8),.data-table td:nth-child(8){width:1%}                  /* Actions */
+
+/* --- 2. Booking hero: identity left, state (pill + stepper) right, as one unit.
+   The hero side-by-side layout only kicks in where the booking main column is
+   genuinely wide (>=1101px, i.e. when the 350px action rail sits beside it).
+   Below that the main column narrows, so stacking identity over a left-aligned
+   state unit keeps both blocks legible and aligned. */
+.booking-hero-row{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+.booking-identity{min-width:0}
+.booking-state{display:flex;flex-direction:column;align-items:flex-start;gap:14px;text-align:left}
+.booking-state .status-pill{align-self:flex-start}
+.booking-stepper{justify-content:flex-start}
+@media(min-width:1101px){
+  .booking-hero-row{grid-template-columns:minmax(0,1fr) auto;gap:24px}
+  .booking-state{align-items:flex-end;justify-self:end;text-align:right}
+  .booking-state .status-pill{align-self:flex-end}
+  .booking-stepper{justify-content:flex-end}
+}
+
+/* --- 3. Responsive hardening -------------------------------------------------- */
+/* Guard every media/card context against oversized children (esp. at 390px). */
+.dashboard,.shell-main,.booking-main,.booking-side,.panel-card,.table-wrap{min-width:0}
+.panel-card,.record,.kpi,.table-wrap{max-width:100%}
+img,video,canvas{max-width:100%;height:auto}
+.dashboard-footnote,.booking-when,.visitor-message{overflow-wrap:anywhere}
+
+/* Data table: below the medium breakpoint the wrapper scrolls horizontally and
+   never lets the page scroll. Scroll hint so the extra columns are discoverable. */
+@media(max-width:900px){
+  .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .data-table{min-width:820px}
+  .table-wrap{position:relative}
+  .data-table .cell-customer{max-width:none;overflow-wrap:normal}
+  .data-table .cell-space{max-width:none;overflow-wrap:normal}
+}
+/* Settings tabs: scroll horizontally on small screens (never widen the page).
+   Dashboard status tabs keep wrapping (they fit in 2-3 short rows). */
+@media(max-width:600px){
+  .settings-tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin;max-width:100%;min-width:0}
+  .settings-tabs a{flex:0 0 auto}
+}
+/* Any tab strip is constrained to its column; overflow stays inside it. */
+.toolbar{min-width:0}
+.toolbar .tabs{min-width:0;max-width:100%}
+/* Filters + calendar toolbar: single column, full-width controls on small. */
+@media(max-width:600px){
+  .filters{flex-direction:column;align-items:stretch}
+  .filters label{min-width:0;width:100%}
+  .filters label:first-child{flex:1 1 auto}
+  .filters .btn,.filters a.btn{width:100%}
+  .cal-toolbar{flex-direction:column;align-items:stretch}
+  .cal-toolbar form{flex-wrap:wrap}
+  .cal-toolbar select{min-width:0;width:100%}
+  .panel-head{align-items:flex-start}
+  .space-item{flex-direction:column;align-items:stretch;gap:12px}
+  .space-item-side{justify-content:flex-end;width:100%}
+  .slots-head{align-items:flex-start}
+}
+/* Availability calendar: keep cells readable as they shrink. */
+@media(max-width:600px){
+  .calendar{padding:12px}
+  .cal-day,.cal-cell{min-height:40px}
+  .cal-day{padding:4px 5px;font-size:11px}
+  .cal-dow{font-size:9px;letter-spacing:.06em}
+  .slot-grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+}
+@media(max-width:390px){
+  .calendar{padding:8px}
+  .calendar-grid{gap:2px}
+  .cal-day,.cal-cell{min-height:36px}
+}
+/* Booking stepper must not overflow its column on very small screens. */
+@media(max-width:390px){
+  .booking-stepper{flex-wrap:wrap;row-gap:8px}
+  .booking-step+.booking-step{margin-left:8px;padding-left:8px}
+}

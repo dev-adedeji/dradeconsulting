@@ -375,12 +375,12 @@ require __DIR__ . '/partials/header.php';
           ?>
           <tr>
             <td class="cell-ref"><a href="<?= drade_h($bUrl) ?>"><?= drade_h((string) ($booking['reference'] ?? '')) ?></a></td>
-            <td>
+            <td class="cell-customer">
               <strong><?= drade_h((string) ($booking['customer_name'] ?? '')) ?></strong><br>
               <span class="is-empty"><?= drade_h((string) ($booking['customer_email'] ?? '')) ?></span>
             </td>
-            <td><?= drade_h((string) ($booking['venue_name'] ?? '')) ?></td>
-            <td><?= drade_h($bDate) ?><br><span class="is-empty"><?= drade_h($bStart) ?> &ndash; <?= drade_h($bEnd) ?></span></td>
+            <td class="cell-space"><?= drade_h((string) ($booking['venue_name'] ?? '')) ?></td>
+            <td class="cell-when"><span class="cell-when-date"><?= drade_h($bDate) ?></span><span class="cell-when-time is-empty"><?= drade_h($bStart) ?> &ndash; <?= drade_h($bEnd) ?></span></td>
             <td><?= drade_h((string) (int) ($booking['guests'] ?? 0)) ?></td>
             <td class="cell-amount<?= $bAmount === 0 ? ' is-empty' : '' ?>"><?= $bAmount === 0 ? '&mdash;' : drade_h(drade_money_display($bAmount, $bCurrency)) ?></td>
             <td><span class="status-pill status-<?= drade_h($bStatus) ?>"><?= drade_h($bStatus) ?></span></td>
