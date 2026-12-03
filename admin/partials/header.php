@@ -39,6 +39,8 @@ $adminNav = [
     'availability' => ['label' => 'Availability', 'href' => 'availability.php',       'icon' => 'availability'],
     'settings'     => ['label' => 'Settings',     'href' => 'settings.php',           'icon' => 'settings'],
     'staff'        => ['label' => 'Staff',        'href' => 'settings.php?tab=staff', 'icon' => 'staff'],
+    // Audit is admin-only; the page itself enforces the role gate.
+    'audit'        => ['label' => 'Audit',        'href' => 'audit.php',              'icon' => 'shield'],
 ];
 $adminActiveKey = array_key_exists($adminActive, $adminNav) ? $adminActive : '';
 

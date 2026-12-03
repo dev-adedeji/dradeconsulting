@@ -163,6 +163,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':a'  => $active,
                     ':id' => $venueId,
                 ]);
+                drade_audit('space_update', 'venue', $venueId); // audit each space write
                 $_SESSION['flash_success'] = 'Space saved.';
             }
         } elseif ($action === 'save_rules') {
@@ -186,6 +187,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'booking_rules_deposit_pct'      => (string) $depPct,
                     'booking_rules_text'             => $rulesText,
                 ]);
+                drade_audit('settings_save', 'settings', null, 'booking_rules_*'); // keys only, no values
                 $_SESSION['flash_success'] = 'Booking rules saved.';
             }
         } elseif ($action === 'save_payments') {
@@ -211,6 +213,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'payments_currency'          => $currency,
                     'payments_display_decimals'  => $decimals,
                 ]);
+                drade_audit('settings_save', 'settings', null, 'payments_*'); // keys only, secrets never logged
                 $_SESSION['flash_success'] = 'Payment settings saved.';
             }
         } elseif ($action === 'save_notifications') {
@@ -237,6 +240,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'whatsapp_enabled' => $waEnabled,
                     'whatsapp_number'  => $waNumber,
                 ]);
+                drade_audit('settings_save', 'settings', null, 'notifications_*'); // keys only, no values
                 $_SESSION['flash_success'] = 'Notification settings saved.';
             }
         } elseif ($action === 'add_rate') {
@@ -270,6 +274,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':v' => $venueId, ':l' => $label, ':p' => $priceKobo,
                     ':u' => $unit, ':a' => $active,
                 ]);
+                drade_audit('rate_add', 'rate', (int) $pdo->lastInsertId(), $label); // audit new rate
                 $_SESSION['flash_success'] = 'Rate added.';
             }
         } elseif ($action === 'delete_rate') {
@@ -278,11 +283,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $errors[] = 'That rate no longer exists.';
             }
             if ($errors === []) {
+                // Read the label before deleting so the audit row can name it.
+                $rateLabel = '';
+                $getRate = $pdo->prepare('SELECT `label` FROM `rates` WHERE `id` = :id LIMIT 1');
+                $getRate->execute([':id' => $rateId]);
+                $rateRow = $getRate->fetch();
+                if (is_array($rateRow)) {
+                    $rateLabel = (string) ($rateRow['label'] ?? '');
+                }
+
                 $stmt = $pdo->prepare('DELETE FROM `rates` WHERE `id` = :id');
                 $stmt->execute([':id' => $rateId]);
                 if ($stmt->rowCount() === 0) {
                     $errors[] = 'That rate no longer exists.';
                 } else {
+                    drade_audit('rate_delete', 'rate', $rateId, $rateLabel); // audit deleted rate
                     $_SESSION['flash_success'] = 'Rate deleted.';
                 }
             }
@@ -317,6 +332,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     . ' VALUES (:e, :h, :n, :r, 1)'
                 );
                 $stmt->execute([':e' => $email, ':h' => $hash, ':n' => $name, ':r' => $role]);
+                $newId = (int) $pdo->lastInsertId();
+                drade_audit('staff_create', 'staff', $newId, 'role ' . $role . ' ' . $email); // audit new account
                 $_SESSION['flash_success'] = 'Staff account created.';
             }
         } elseif ($action === 'toggle_staff') {
@@ -352,9 +369,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         } else {
                             $stmt = $pdo->prepare('UPDATE `staff_users` SET `active` = 0 WHERE `id` = :id');
                             $stmt->execute([':id' => $staffId]);
+                            drade_audit('staff_deactivate', 'staff', $staffId); // audit deactivation
                             $_SESSION['flash_success'] = 'Account deactivated.';
                         }
                     } else {
+                        drade_audit('staff_deactivate', 'staff', $staffId); // audit deactivation
                         $_SESSION['flash_success'] = 'Account deactivated.';
                     }
                 } else {
@@ -397,14 +416,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         } else {
                             $stmt = $pdo->prepare('UPDATE `staff_users` SET `role` = :r WHERE `id` = :id');
                             $stmt->execute([':r' => $newRole, ':id' => $staffId]);
+                            drade_audit('staff_role_change', 'staff', $staffId, (string) $target['role'] . '->' . $newRole); // audit role change
                             $_SESSION['flash_success'] = 'Role updated.';
                         }
                     } else {
+                        drade_audit('staff_role_change', 'staff', $staffId, (string) $target['role'] . '->' . $newRole); // audit role change
                         $_SESSION['flash_success'] = 'Role updated.';
                     }
                 } else {
                     $stmt = $pdo->prepare('UPDATE `staff_users` SET `role` = :r WHERE `id` = :id');
                     $stmt->execute([':r' => $newRole, ':id' => $staffId]);
+                    drade_audit('staff_role_change', 'staff', $staffId, (string) $target['role'] . '->' . $newRole); // audit role change
                     $_SESSION['flash_success'] = 'Role updated.';
                 }
             }
@@ -809,7 +831,10 @@ require __DIR__ . '/partials/header.php';
                           <input type="hidden" name="tab" value="staff">
                           <input type="hidden" name="staff_id" value="<?= $sId ?>">
                           <input type="hidden" name="role" value="<?= $sRole === 'admin' ? 'staff' : 'admin' ?>">
-                          <button class="btn btn-outline" type="submit"<?= ($sRole === 'admin' && $isLastActiveAdmin) ? ' disabled title="Cannot demote the last active admin"' : '' ?>>
+                          <?php $roleTip = ($sRole === 'admin' && $isLastActiveAdmin)
+                              ? 'Cannot demote the last active admin'
+                              : "Change this user\u{2019}s role between Staff and Admin"; ?>
+                          <button class="btn btn-outline" type="submit" title="<?= drade_h($roleTip) ?>"<?= ($sRole === 'admin' && $isLastActiveAdmin) ? ' disabled' : '' ?>>
                             <?= $sRole === 'admin' ? 'Make staff' : 'Make admin' ?>
                           </button>
                         </form>
@@ -855,6 +880,7 @@ require __DIR__ . '/partials/header.php';
                   <option value="admin">Admin</option>
                 </select>
               </label>
+              <p class="help">Choose Admin to give full access (settings, refunds, staff).</p>
               <label>Temporary password
                 <input type="password" name="password" minlength="8" autocomplete="new-password" required placeholder="At least 8 characters">
               </label>
