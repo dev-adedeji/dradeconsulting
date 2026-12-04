@@ -2,22 +2,22 @@
   'use strict';
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
-  // Retired: booking now uses reserve.php page; popup wiring kept for reference.
-  // const bookingDialog = $('#bookingDialog');
+  // Booking popup restored: wiring below; submit posts to the real API.
+  const bookingDialog = $('#bookingDialog');
   const videoDialog = $('#videoDialog');
-  // const bookingForm = $('#bookingForm');
+  const bookingForm = $('#bookingForm');
   const contactForm = $('#contactForm');
   const toast = $('#siteToast');
   let previousFocus = null;
-  /* const venues = {
+  const venues = {
     training: { name: 'Training & Conference Hall', image: 'assets/images/training.jpg', purposes: ['Professional training','Seminar / workshop','Conference / presentation','Business meeting','Capacity-building programme','Other'] },
     workspace: { name: 'Library & Shared Workspace', image: 'assets/images/workspace.jpg', purposes: ['Remote work','Studying / reading','Freelance work','Quiet desk work','Small study group','Other'] },
     outdoor: { name: 'Outdoor Event & Garden Space', image: 'assets/images/outdoor.jpg', purposes: ['Small party / celebration','Get-together','Outdoor business meeting','Outdoor training','Networking event','Other'] }
   };
   const state = { venue: 'training' };
-  const todayString = () => { const d = new Date(); const adjusted = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return adjusted.toISOString().slice(0, 10); }; */
+  const todayString = () => { const d = new Date(); const adjusted = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return adjusted.toISOString().slice(0, 10); };
   const showToast = (message) => { toast.textContent = message; toast.hidden = false; window.setTimeout(() => toast.hidden = true, 5200); };
-  /* function selectVenue(key) {
+  function selectVenue(key) {
     if (!venues[key]) return;
     state.venue = key;
     $('#bookingSpace').value = key;
@@ -30,20 +30,25 @@
     if (key === 'workspace') guestInput.value = '1';
     $('#bookingTitle').innerHTML = key === 'workspace' ? 'A better place<br/><em>to focus.</em>' : key === 'outdoor' ? 'Make the moment<br/><em>memorable.</em>' : 'Your next great<br/><em>experience starts here.</em>';
     $('#bookingFeedback').textContent = '';
+    const full = $('#bookingFullPage'); if (full) full.href = 'reserve.php?space=' + key; // Keep SEO page linked to current space
   }
   function openBooking(key, trigger) {
     previousFocus = trigger || document.activeElement;
     selectVenue(key);
     $('#bookingDate').min = todayString();
-    if (!bookingDialog.open) bookingDialog.showModal();
+    if (!bindingDialogOpen()) bookingDialog.showModal();
     window.setTimeout(() => $('#bookingDate').focus(), 30);
   }
   function closeBooking() { bookingDialog.close(); previousFocus?.focus?.(); }
-  $$('[data-book]').forEach(btn => btn.addEventListener('click', () => { closeMenu(); openBooking(btn.dataset.book, btn); }));
-  $$('.space-option').forEach(btn => btn.addEventListener('click', () => selectVenue(btn.dataset.option)));
-  $$('[data-close-booking]').forEach(el => el.addEventListener('click', closeBooking));
-  bookingDialog.addEventListener('click', e => { if (e.target === bookingDialog) closeBooking(); });
-  bookingDialog.addEventListener('close', () => previousFocus?.focus?.()); */
+  // Guard: the popup only exists on pages that include it.
+  function bindingDialogOpen() { return !!(bookingDialog && bookingDialog.open); }
+  if (bookingDialog) {
+    $$('[data-book]').forEach(btn => btn.addEventListener('click', () => { closeMenu(); openBooking(btn.dataset.book, btn); }));
+    $$('.space-option').forEach(btn => btn.addEventListener('click', () => selectVenue(btn.dataset.option)));
+    $$('[data-close-booking]').forEach(el => el.addEventListener('click', closeBooking));
+    bookingDialog.addEventListener('click', e => { if (e.target === bookingDialog) closeBooking(); });
+    bookingDialog.addEventListener('close', () => previousFocus?.focus?.());
+  }
   function watchVideo(source, title, trigger) {
     previousFocus = trigger || document.activeElement;
     const player = $('#lightboxVideo');
@@ -106,34 +111,39 @@
     return { ok: res.ok && data && data.ok === true, status: res.status, data: data };
   }
   const formObject = (form) => { const out = {}; new FormData(form).forEach((v, k) => { out[k] = v; }); return out; };
-  // Real booking submit via API.
-  /* bookingForm.addEventListener('submit', async e=>{
+  // Real booking submit: popup posts to api/create-booking.php (like reserve.php).
+  if (bookingForm) bookingForm.addEventListener('submit', async e=>{
     e.preventDefault();
     if(!bookingForm.reportValidity()) return;
     const fd=new FormData(bookingForm);
+    // Client-side guards mirror reserve.php before the API call.
     if(String(fd.get('date')) < todayString()){displayResponse('#bookingFeedback','Please choose today or a future date.',true);return;}
-    if(String(fd.get('end_time')) <= String(fd.get('start_time'))){displayResponse('#bookingFeedback','End time must be later than start time.',true);return;}
+    if(String(fd.get('end')) <= String(fd.get('start'))){displayResponse('#bookingFeedback','End time must be later than start time.',true);return;}
     if(Number(fd.get('guests'))<1){displayResponse('#bookingFeedback','Please enter the expected number of people.',true);return;}
+    if(!fd.get('consent')){displayResponse('#bookingFeedback','Please accept the privacy terms to continue.',true);return;}
+    const successPanel=$('#bookingSuccess'); if(successPanel) successPanel.hidden=true; // Hide old success on new submit
     displayResponse('#bookingFeedback','Sending your request...',false);
-    const payload = formObject(bookingForm);
-    payload.venue = payload.space;      // API expects `venue`, dialog names it `space`.
-    payload.start = payload.start_time; // Map local field names to API names.
-    payload.end = payload.end_time;
-    payload.consent = !!payload.privacy; // Dialog checkbox `privacy` maps to API `consent`.
+    const payload = formObject(bookingForm); // Fields already use API names.
+    payload.consent = !!payload.consent;
     try {
       const out = await postJson('api/create-booking.php', payload);
       if (out.ok && out.data.reference) {
-        displayResponse('#bookingFeedback', '✓ Reference ' + out.data.reference + '. ' + (out.data.message || 'We have received your request.'), false);
-        showToast('Booking request received — reference ' + out.data.reference + '.');
+        displayResponse('#bookingFeedback','',false);
+        const ref=$('#bookingRef'); if(ref) ref.textContent=out.data.reference;
+        const wa=$('#bookingWhatsapp');
+        if(wa){ const base=wa.getAttribute('data-wa-base')||wa.href.split('?')[0]; wa.setAttribute('data-wa-base',base); wa.href=base+'?text='+encodeURIComponent('Hello Drade Consulting, I just submitted booking request '+out.data.reference+'.'); wa.hidden=false; }
+        const success=$('#bookingSuccess'); if(success){ success.hidden=false; success.scrollIntoView({behavior:'smooth',block:'nearest'}); success.focus({preventScroll:true}); }
+        showToast('Booking request received — reference '+out.data.reference+'.');
         bookingForm.reset();
         selectVenue(state.venue);
       } else {
+        // 409 conflict / 422 validation / other all surface the API message.
         displayResponse('#bookingFeedback', (out.data && out.data.error) ? out.data.error : 'We could not send your request. Please try again.', true);
       }
     } catch (err) {
       displayResponse('#bookingFeedback', 'Network error. Please check your connection and try again.', true);
     }
-  }); */
+  });
   // Real contact submit via API.
   if (contactForm) contactForm.addEventListener('submit', async e=>{
     e.preventDefault();
