@@ -33,6 +33,12 @@ jobs:
             --exclude='README.md' \
             --exclude='*.zip' \
             --exclude='deploy/' \
+            --exclude='docs/' \
+            --exclude='tests/' \
+            --exclude='database/' \
+            --exclude='tmpqa/' \
+            --exclude='node_modules/' \
+            --exclude='.kilo/' \
             ./ deploy/
 
       - name: Test SFTP server connectivity

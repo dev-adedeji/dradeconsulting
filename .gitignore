@@ -14,3 +14,9 @@ Desktop.ini
 # Editor noise
 *.swp
 *~
+
+# Local QA scratch (not part of the project)
+tmpqa/
+node_modules/
+package.json
+package-lock.json
