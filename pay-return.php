@@ -41,6 +41,8 @@ $amountLabel = '';
 $dateTime    = '';
 $venueName   = '';
 $showRetry   = false;
+// Summary data is only shown when the caller proved the token (anti-enumeration).
+$showSummary = false;
 
 if ($reference !== '' && preg_match('/^[A-Za-z0-9._-]{4,80}$/', $reference)) {
     try {
@@ -67,6 +69,8 @@ if ($reference !== '' && preg_match('/^[A-Za-z0-9._-]{4,80}$/', $reference)) {
             $dateTime  = (string) $booking['booking_date'] . ' at ' . (string) $booking['start_time']
                        . ' - ' . (string) $booking['end_time'];
             $amountLabel = drade_money((int) $booking['amount_kobo']);
+            // Only reveal booking details when the caller presented a valid token.
+            $showSummary = $useToken;
 
             if ((string) $booking['status'] === 'paid' && $booking['payment_verified_at'] !== null) {
                 // Already processed (likely by the webhook).
@@ -150,6 +154,10 @@ if ($waEnabled && $waNumber !== '') {
 }
 
 $retryLink = 'pay.php?ref=' . rawurlencode($reference);
+if ($token !== '' && preg_match('/^[A-Fa-f0-9]{16,64}$/', $token) === 1) {
+    // Carry the token so the retry link isn't the generic invalid page.
+    $retryLink .= '&t=' . rawurlencode($token);
+}
 
 $heading = $success ? 'Payment confirmed' : 'Payment not completed';
 ?>
@@ -178,7 +186,8 @@ $heading = $success ? 'Payment confirmed' : 'Payment not completed';
         Thank you. Your payment has been received and your booking is confirmed.
         A confirmation email is on its way.
       </p>
-      <!-- Shared summary card -->
+      <!-- Summary card only when the caller proved the token (no PII by ref alone) -->
+      <?php if ($showSummary): ?>
       <div class="pay-panel">
         <div class="pay-row"><span>Reference</span><strong><?= drade_h($reference) ?></strong></div>
         <?php if ($venueName !== ''): ?>
@@ -191,6 +200,7 @@ $heading = $success ? 'Payment confirmed' : 'Payment not completed';
         <div class="pay-row pay-amount"><span>Amount</span><strong><?= drade_h($amountLabel) ?></strong></div>
         <?php endif; ?>
       </div>
+      <?php endif; ?>
       <div class="pay-actions">
         <?php if ($whatsappLink !== ''): ?>
           <a class="button button-gold" href="<?= drade_h($whatsappLink) ?>" rel="noopener" target="_blank">Chat with us on WhatsApp</a>
