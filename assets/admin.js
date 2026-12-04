@@ -33,11 +33,29 @@
  *                              success|error|info. Visible flash messages keep
  *                              using .notice (no-JS safe).
  *   window.showAdminToast(msg, type)  public API for later pages.
+ *
+ * Motion layer (v2.3, additive - see admin.css "MOTION + INTERACTION LAYER"):
+ *   .modal.is-closing       added by closeModal() so CSS can fade the dialog
+ *                           out; .is-open is removed after the exit animation
+ *                           (skipped entirely under prefers-reduced-motion).
+ *   .kpi-value count-up     on dashboard first paint, integer KPI numbers
+ *                           count up over ~650ms (skipped for reduced motion,
+ *                           empty/zero values and anything non-numeric).
  */
 (function () {
   'use strict';
 
   var doc = document;
+
+  /* ------------------------------------------------------------------ *
+   * Motion preference (queried lazily so late OS changes are respected)
+   * ------------------------------------------------------------------ */
+
+  var motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+
+  function motionReduced() {
+    return !!(motionQuery && motionQuery.matches);
+  }
 
   /* ------------------------------------------------------------------ *
    * Toasts
@@ -291,6 +309,8 @@
     + 'select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
   var openModalEl = null;
   var modalOpener = null;
+  var MODAL_EXIT_MS = 170; // keep in sync with the .16s CSS exit animations
+  var modalCloseSeq = 0;
 
   function firstFocusable(modal) {
     return modal.querySelector('input:not([type="hidden"]):not([disabled]),select,textarea')
@@ -322,6 +342,12 @@
     closeMenu();
     openModalEl = modal;
     modalOpener = opener || null;
+    // Cancel any pending exit animation from a previous close of this dialog.
+    modal.classList.remove('is-closing');
+    if (modal.dataset) {
+      delete modal.dataset.closing;
+      delete modal.dataset.closeToken;
+    }
     modal.classList.add('is-open');
     lockBody();
     focusModal(modal);
@@ -334,20 +360,49 @@
     openModal(doc.getElementById(id), opener);
   }
 
+  function finishModalClose(modal) {
+    modal.classList.remove('is-open', 'is-closing');
+    if (modal.dataset) {
+      delete modal.dataset.closing;
+      delete modal.dataset.closeToken;
+    }
+    lockBody();
+  }
+
   function closeModal(modal) {
     modal = modal || openModalEl;
     if (!modal) {
       return;
     }
-    modal.classList.remove('is-open');
-    if (openModalEl === modal) {
+    var wasOpen = openModalEl === modal;
+    if (wasOpen) {
       openModalEl = null;
+      // Return focus immediately so keyboard users never land on <body>
+      // during the exit animation.
+      if (modalOpener && doc.contains(modalOpener) && typeof modalOpener.focus === 'function') {
+        modalOpener.focus();
+      }
+      modalOpener = null;
     }
-    lockBody();
-    if (modalOpener && doc.contains(modalOpener) && typeof modalOpener.focus === 'function') {
-      modalOpener.focus();
+    if (!modal.classList.contains('is-open') || (modal.dataset && modal.dataset.closing === '1')) {
+      return;
     }
-    modalOpener = null;
+    if (motionReduced()) {
+      // Reduced motion: no exit animation, close immediately.
+      finishModalClose(modal);
+      return;
+    }
+    // Animate out: .is-closing drives the CSS exit; .is-open stays on until
+    // the fade finishes so the dialog is still rendered (pointer-events off).
+    modal.dataset.closing = '1';
+    modal.dataset.closeToken = String(++modalCloseSeq);
+    var token = modal.dataset.closeToken;
+    modal.classList.add('is-closing');
+    window.setTimeout(function () {
+      if (modal.dataset.closeToken === token) {
+        finishModalClose(modal);
+      }
+    }, MODAL_EXIT_MS);
   }
 
   // Prefill named fields from opener data attrs (availability day/slot editor).
@@ -439,6 +494,77 @@
   });
 
   /* ------------------------------------------------------------------ *
+   * KPI count-up (first paint only, dashboard stat cards)
+   * ------------------------------------------------------------------ */
+
+  var COUNT_DURATION = 650;   // ms - quick enough to never block comprehension
+  var COUNT_START_DELAY = 120; // ms - lets the card entrance settle first
+
+  function formatCount(value, decimals, thousands) {
+    var s = decimals > 0 ? value.toFixed(decimals) : String(Math.round(value));
+    if (thousands) {
+      var parts = s.split('.');
+      parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      s = parts.join('.');
+    }
+    return s;
+  }
+
+  function countUpOne(el) {
+    if (!el || el.dataset.counted === '1') {
+      return;
+    }
+    el.dataset.counted = '1';
+    if (el.classList.contains('is-empty')) {
+      return; // muted em-dash placeholders never animate
+    }
+    var raw = (el.textContent || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+    var match = raw.match(/^([^0-9]*)([\d,]+(?:\.\d+)?)(.*)$/);
+    if (!match) {
+      return; // "—", "New", ranges... anything non-numeric stays as-is
+    }
+    var prefix = match[1];
+    var numStr = match[2];
+    var suffix = match[3];
+    var target = parseFloat(numStr.replace(/,/g, ''));
+    if (!isFinite(target) || target === 0) {
+      return; // zero has nowhere to count from - show the real value
+    }
+    var thousands = numStr.indexOf(',') !== -1 || target >= 1000;
+    var dot = numStr.indexOf('.');
+    var decimals = dot !== -1 ? numStr.length - dot - 1 : 0;
+    // Screen readers announce the final value, not the animation frames.
+    el.setAttribute('aria-label', raw);
+    var start = null;
+    function frame(ts) {
+      if (start === null) {
+        start = ts;
+      }
+      var p = Math.min((ts - start) / COUNT_DURATION, 1);
+      var eased = 1 - Math.pow(1 - p, 3); // ease-out cubic
+      el.textContent = prefix + formatCount(target * eased, decimals, thousands) + suffix;
+      if (p < 1) {
+        window.requestAnimationFrame(frame);
+      } else {
+        el.textContent = raw; // land on the exact server-rendered string
+      }
+    }
+    window.requestAnimationFrame(frame);
+  }
+
+  function runCountUps() {
+    if (motionReduced()) {
+      return; // numbers appear at full value, no motion
+    }
+    var values = doc.querySelectorAll('.kpi-value');
+    Array.prototype.forEach.call(values, function (el) {
+      window.setTimeout(function () {
+        countUpOne(el);
+      }, COUNT_START_DELAY);
+    });
+  }
+
+  /* ------------------------------------------------------------------ *
    * Escape closes overlays
    * ------------------------------------------------------------------ */
 
@@ -465,6 +591,7 @@
     Array.prototype.forEach.call(doc.querySelectorAll('.modal.is-open'), function (modal) {
       openModal(modal, null);
     });
+    runCountUps();
   }
 
   if (doc.readyState === 'loading') {

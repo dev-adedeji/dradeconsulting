@@ -589,3 +589,178 @@ img,video,canvas{max-width:100%;height:auto}
   .booking-stepper{flex-wrap:wrap;row-gap:8px}
   .booking-step+.booking-step{margin-left:8px;padding-left:8px}
 }
+
+/* =============================================================================
+   Admin v2.3 - MOTION + INTERACTION LAYER (additive polish).
+   Source of truth: docs/ADMIN-DESIGN.md 1.11 Motion (+ component states).
+   Rules of engagement:
+   - Additive only: every class above keeps working; this layer only adds
+     transitions, keyframes and focus/hover states on top.
+   - Performance: transform/opacity/colour only (no width/height/margin/top/
+     left animation). 120-260ms typical; one ambient loop max (bell dot).
+   - Motion tokens: reuses 1.11 --t-fast/--t-slow + new --t-quick/--t-press
+     and two easings. Reduced motion: the global guard at the end of v2 CSS
+     (animation/transition duration .01ms) covers everything below; JS adds
+     its own matchMedia guards for count-up + modal close timing.
+   ============================================================================= */
+:root{
+  /* 1.11 Motion (extended): quick interactions, press feedback, easings */
+  --t-quick:.16s;--t-press:.09s;
+  --ease-out:cubic-bezier(.22,.61,.36,1);
+  --ease-soft:cubic-bezier(.2,.7,.3,1);
+}
+
+/* --- Focus: gold outline stays (never hidden); soft gold halo fades in.
+   The halo is a box-shadow so it animates cheaply alongside the outline. --- */
+.btn,.btn-quiet,.btn-sm,.qa-item,.bell,.user-chip,.topbar-menu,.menu-link,
+.modal-close,.toast-close,.cal-nav a,.cal-nav button,.cal-day,.slot,
+.sidebar-nav a,.sidebar-foot a,.space-item,.kpi,a.record{
+  transition-property:color,background-color,border-color,box-shadow,transform,filter;
+  transition-duration:var(--t-fast);
+  transition-timing-function:ease;
+}
+.btn:focus-visible{box-shadow:var(--shadow-btn),0 0 0 4px var(--gold-soft)}
+.qa-item:focus-visible,.bell:focus-visible,.user-chip:focus-visible,
+.topbar-menu:focus-visible,.menu-link:focus-visible,.modal-close:focus-visible,
+.toast-close:focus-visible,.cal-nav a:focus-visible,.cal-nav button:focus-visible,
+.cal-day:focus-visible,.slot:focus-visible,.sidebar-nav a:focus-visible,
+.sidebar-foot a:focus-visible,.space-item:focus-visible,a.record:focus-visible{
+  box-shadow:0 0 0 4px var(--gold-soft);
+}
+
+/* --- Click / press feedback: tactile, no ripple. Quick in, quick out. --- */
+.btn:active,.btn-quiet:active,.btn-sm:active{transform:translateY(0) scale(.985);transition-duration:var(--t-press)}
+.qa-item:active,.space-item :is(.btn,.btn-sm):active,.bell:active,.user-chip:active,
+.topbar-menu:active,.cal-nav a:active,.cal-nav button:active,.modal-close:active{
+  transform:scale(.98);transition-duration:var(--t-press);
+}
+a.qa-item:active,button.qa-item:active{transform:scale(.99)}
+.btn-quiet:active{transform:none}
+
+/* --- Links: smooth gold hover everywhere (cheap colour transition) --- */
+a{transition:color var(--t-fast) ease}
+
+/* --- Buttons: outline variant gets a quiet gold wash on hover --- */
+.btn-outline{transition:color var(--t-fast),background-color var(--t-fast),border-color var(--t-fast),transform var(--t-fast),box-shadow var(--t-fast)}
+.btn-outline:hover{color:#fff;border-color:var(--gold);background:rgba(215,179,106,.08)}
+
+/* --- Interactive cards: KPI icon tint follows the card hover --- */
+.kpi-icon{transition:background-color var(--t-fast)}
+.kpi:hover .kpi-icon{background:rgba(215,179,106,.3)}
+
+/* --- Detail panels: quiet border glow only (they are containers, not links) --- */
+.panel-card{transition:border-color var(--t-fast)}
+.panel-card:hover{border-color:var(--line-gold)}
+
+/* --- Settings space rows: 1px lift + gold border (cards family, -1px tier) --- */
+.space-item:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(0,0,0,.22)}
+
+/* --- Availability block rows: gold inset hairline + faint wash on hover --- */
+.block-row{transition:background-color var(--t-fast),box-shadow var(--t-fast)}
+.block-row:hover{background:rgba(215,179,106,.035);box-shadow:inset 2px 0 0 var(--line-gold)}
+
+/* --- Quick actions: -1px hover lift on top of the existing border/colour --- */
+a.qa-item:hover,button.qa-item:hover{transform:translateY(-1px)}
+
+/* --- Sidebar nav: gold left bar fades/scales in on hover; active keeps it --- */
+.sidebar-nav a::before{content:'';position:absolute;left:0;top:6px;bottom:6px;width:2px;background:var(--gold);opacity:0;transform:scaleY(.4);transition:opacity var(--t-fast) ease,transform var(--t-fast) ease}
+.sidebar-nav a:hover::before{opacity:.45;transform:scaleY(1)}
+.sidebar-nav a.active::before{opacity:1;transform:scaleY(1)}
+/* Topbar icon buttons: 1px lift to match the button family */
+.bell:hover,.user-chip:hover,.topbar-menu:hover{transform:translateY(-1px)}
+
+/* --- Tabs: underline hint on hover, animated settle-in on the active tab.
+   The existing .tabs a.active::after rule (position + colour) still applies;
+   this layer adds the shared base pseudo-element and its motion. --- */
+.tabs a::after{content:'';position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--gold);opacity:0;transform:scaleX(.55);transform-origin:left center;transition:opacity var(--t-fast) ease,transform var(--t-fast) var(--ease-out)}
+.tabs a:hover::after{opacity:.35;transform:scaleX(1)}
+.tabs a.active::after{opacity:1;transform:scaleX(1);animation:tab-underline-in .32s var(--ease-out) backwards}
+@keyframes tab-underline-in{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+
+/* --- Status pills: smooth recolour when a booking state changes --- */
+.status-pill{transition:background-color var(--t-fast),border-color var(--t-fast),color var(--t-fast)}
+
+/* --- Dropdowns (user menu, bell menu): fade + slide on open --- */
+.menu-pop{transform-origin:top right;animation:menu-pop-in var(--t-quick) var(--ease-out) both}
+@keyframes menu-pop-in{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+
+/* --- Modal / drawer: backdrop fade on open, refined card entrance, and a
+   real exit (JS adds .is-closing and removes .is-open after the fade).
+   The earlier modal-in/drawer-in rules keep working for no-JS rendering. --- */
+html.js .modal.is-open{animation:modal-scrim-in .22s ease both}
+html.js .modal.is-open .modal-card{animation:modal-card-in .24s var(--ease-soft) both}
+html.js .modal.is-drawer.is-open .modal-card{animation:drawer-card-in .26s var(--ease-soft) both}
+@keyframes modal-scrim-in{from{opacity:0}to{opacity:1}}
+@keyframes modal-card-in{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes drawer-card-in{from{opacity:0;transform:translateX(32px)}to{opacity:1;transform:translateX(0)}}
+/* Exit: applied only while JS is closing the dialog */
+html.js .modal.is-closing{animation:modal-out .16s ease both;pointer-events:none}
+html.js .modal.is-closing .modal-card{animation:modal-card-out .16s ease both}
+html.js .modal.is-drawer.is-closing .modal-card{animation:drawer-card-out .16s ease both}
+@keyframes modal-out{from{opacity:1}to{opacity:0}}
+@keyframes modal-card-out{from{opacity:1;transform:translateY(0) scale(1)}to{opacity:0;transform:translateY(10px) scale(.985)}}
+@keyframes drawer-card-out{from{opacity:1;transform:translateX(0)}to{opacity:0;transform:translateX(32px)}}
+/* No-JS fallback: modals render inline, never animate */
+html:not(.js) .modal,html:not(.js) .modal-card{animation:none!important}
+
+/* --- Toasts: slightly snappier entrance than the v2 .3s default --- */
+.toast{animation:toast-in .22s var(--ease-out) both}
+
+/* --- Entrance: gentle staggered fade-in on first paint. Opacity-only for
+   table rows (cheap + safe on <tr>), 6px rise for grid/flex cards. Delays
+   are capped so long lists never feel slow; animation-fill-mode:backwards
+   keeps late-delayed items invisible until their turn. --- */
+@keyframes rise-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@keyframes row-in{from{opacity:0}to{opacity:1}}
+.kpis .kpi{animation:rise-in .3s var(--ease-out) backwards}
+.kpis .kpi:nth-child(2){animation-delay:50ms}
+.kpis .kpi:nth-child(3){animation-delay:100ms}
+.kpis .kpi:nth-child(4){animation-delay:150ms}
+.records .record{animation:rise-in .3s var(--ease-out) backwards}
+.records .record:nth-child(2){animation-delay:40ms}
+.records .record:nth-child(3){animation-delay:80ms}
+.records .record:nth-child(4){animation-delay:120ms}
+.records .record:nth-child(5){animation-delay:160ms}
+.records .record:nth-child(n+6){animation-delay:200ms}
+.data-table tbody tr{animation:row-in .26s ease backwards}
+.data-table tbody tr:nth-child(2){animation-delay:30ms}
+.data-table tbody tr:nth-child(3){animation-delay:60ms}
+.data-table tbody tr:nth-child(4){animation-delay:90ms}
+.data-table tbody tr:nth-child(5){animation-delay:120ms}
+.data-table tbody tr:nth-child(6){animation-delay:150ms}
+.data-table tbody tr:nth-child(7){animation-delay:180ms}
+.data-table tbody tr:nth-child(8){animation-delay:210ms}
+.data-table tbody tr:nth-child(n+9){animation-delay:240ms}
+.space-list .space-item{animation:rise-in .28s var(--ease-out) backwards}
+.space-list .space-item:nth-child(2){animation-delay:40ms}
+.space-list .space-item:nth-child(3){animation-delay:80ms}
+.space-list .space-item:nth-child(n+4){animation-delay:120ms}
+.block-rows .block-row{animation:row-in .24s ease backwards}
+.block-rows .block-row:nth-child(2){animation-delay:40ms}
+.block-rows .block-row:nth-child(3){animation-delay:80ms}
+.block-rows .block-row:nth-child(n+4){animation-delay:120ms}
+.quick-actions .qa-item{animation:rise-in .26s var(--ease-out) backwards}
+.quick-actions .qa-item:nth-child(2){animation-delay:40ms}
+.quick-actions .qa-item:nth-child(3){animation-delay:80ms}
+.quick-actions .qa-item:nth-child(n+4){animation-delay:120ms}
+
+/* --- Ambient (the one calm loop): unread bell dot breathes slowly.
+   ~7% amplitude ring, 3.6s cycle, gold-danger tint only - easy to ignore,
+   impossible to miss. Disabled by the global reduced-motion guard. --- */
+@keyframes bell-pulse{
+  0%,100%{box-shadow:0 0 0 3px var(--sidebar-bg),0 0 0 3px rgba(229,158,158,0)}
+  50%{box-shadow:0 0 0 3px var(--sidebar-bg),0 0 0 8px rgba(229,158,158,.22)}
+}
+.bell-dot{animation:bell-pulse 3.6s ease-in-out infinite}
+
+/* --- Reduced motion: belt and braces for this layer's own loops. The global
+   v2 guard already forces .01ms durations on everything; these explicit
+   opt-outs also stop the ambient loop and stagger delays outright. --- */
+@media (prefers-reduced-motion:reduce){
+  .bell-dot{animation:none}
+  .kpis .kpi,.records .record,.data-table tbody tr,.space-list .space-item,
+  .block-rows .block-row,.quick-actions .qa-item,.tabs a.active::after,
+  .menu-pop,.toast{animation:none}
+  .btn:active,.btn-quiet:active,.btn-sm:active,.qa-item:active,
+  .bell:active,.user-chip:active{transform:none}
+}
