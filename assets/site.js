@@ -30,7 +30,6 @@
     if (key === 'workspace') guestInput.value = '1';
     $('#bookingTitle').innerHTML = key === 'workspace' ? 'A better place<br/><em>to focus.</em>' : key === 'outdoor' ? 'Make the moment<br/><em>memorable.</em>' : 'Your next great<br/><em>experience starts here.</em>';
     $('#bookingFeedback').textContent = '';
-    const full = $('#bookingFullPage'); if (full) full.href = 'reserve.php?space=' + key; // Keep SEO page linked to current space
   }
   function openBooking(key, trigger) {
     previousFocus = trigger || document.activeElement;
@@ -122,7 +121,9 @@
     if(Number(fd.get('guests'))<1){displayResponse('#bookingFeedback','Please enter the expected number of people.',true);return;}
     if(!fd.get('consent')){displayResponse('#bookingFeedback','Please accept the privacy terms to continue.',true);return;}
     const successPanel=$('#bookingSuccess'); if(successPanel) successPanel.hidden=true; // Hide old success on new submit
-    displayResponse('#bookingFeedback','Sending your request...',false);
+    const submitBtn = bookingForm.querySelector('.booking-submit');
+    const submitHtml = submitBtn ? submitBtn.innerHTML : '';
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.classList.add('is-loading'); submitBtn.innerHTML = 'Sending request&hellip; <span class="btn-spinner" aria-hidden="true"></span>'; }
     const payload = formObject(bookingForm); // Fields already use API names.
     payload.consent = !!payload.consent;
     try {
@@ -142,6 +143,8 @@
       }
     } catch (err) {
       displayResponse('#bookingFeedback', 'Network error. Please check your connection and try again.', true);
+    } finally {
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.classList.remove('is-loading'); submitBtn.innerHTML = submitHtml; }
     }
   });
   // Real contact submit via API.

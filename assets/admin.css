@@ -764,3 +764,80 @@ html:not(.js) .modal,html:not(.js) .modal-card{animation:none!important}
   .btn:active,.btn-quiet:active,.btn-sm:active,.qa-item:active,
   .bell:active,.user-chip:active{transform:none}
 }
+
+/* =============================================================================
+   Admin v2.4 - KPI + sharpness pass (additive polish).
+   Focus: dashboard KPI cards + crisper, more consistent shell.
+   - KPI cards: gold hairline, soft inset highlight, tighter value/label
+     hierarchy, delta as a compact pill chip (value + period stacked, no wrap).
+   - Sharpness: one radius scale (6/10/12px) applied consistently to cards,
+     buttons, inputs, pills, menus and modals; status pills become true pills.
+   - Contrast: small grey text lifted one tier so 10-11px labels stay legible.
+   - Filters: grouped into a quiet panel instead of floating on bare bg.
+   No PHP logic, auth, queries, routes or field names change. Tokens only
+   override earlier :root values; every class above keeps working.
+   ============================================================================= */
+:root{
+  --text-3:#c2c2bd;
+  --text-4:#a3a5a0;
+  --radius-sm:6px;
+  --radius-md:10px;
+  --radius-lg:12px;
+  --shadow-card:0 1px 2px rgba(0,0,0,.35),0 8px 24px rgba(0,0,0,.22);
+}
+
+/* --- KPI cards: the dashboard's first impression --- */
+.kpis{gap:16px;margin:0 0 22px}
+.kpi{position:relative;overflow:hidden;padding:20px 20px 18px;border-radius:var(--radius-md);background:linear-gradient(180deg,#181a1a,#131415);box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 1px 2px rgba(0,0,0,.3)}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,rgba(215,179,106,.65),transparent);opacity:.55}
+.kpi:hover{border-color:var(--line-gold);box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 14px 30px rgba(0,0,0,.35)}
+.kpi-top{min-height:38px;margin-bottom:12px;align-items:flex-start}
+.kpi-icon{width:36px;height:36px;border-radius:8px;border:1px solid rgba(215,179,106,.22)}
+.kpi-value{font-size:clamp(26px,2.4vw,32px);line-height:1.05;letter-spacing:-.03em;margin-top:auto}
+.kpi-label{margin-top:6px;font-size:11px;letter-spacing:.14em;color:var(--text-4)}
+.kpi .delta{flex-direction:column;align-items:flex-end;justify-content:center;gap:1px;text-align:right;background:var(--surface-inset);border:1px solid var(--line);border-radius:999px;padding:5px 9px;font-size:11px;line-height:1.25;white-space:nowrap}
+.kpi .delta .delta-period{font-size:9px;font-weight:600;letter-spacing:.08em}
+.delta.up{background:rgba(168,233,161,.08);border-color:rgba(78,133,84,.55)}
+.delta.down{background:rgba(229,158,158,.08);border-color:rgba(168,92,92,.55)}
+.delta.flat{background:var(--surface-inset)}
+
+/* --- One radius scale, applied consistently --- */
+.btn,.btn-sm,.btn-quiet{border-radius:6px}
+.auth-card input,.filters input,.filters select,.record-detail input,.record-detail textarea,.record-detail select,.modal-card input,.modal-card select,.modal-card textarea,.cal-toolbar select{border-radius:6px}
+.sidebar-nav a,.sidebar-foot a{border-radius:6px}
+.sidebar-nav a.active::before{width:3px;top:8px;bottom:8px;border-radius:2px}
+.bell,.user-chip,.topbar-menu{border-radius:8px}
+.menu-pop{border-radius:10px}
+.modal-card{border-radius:12px}
+.modal.is-drawer .modal-card{border-radius:0}
+.panel-card,.record,.calendar,.table-wrap{border-radius:10px}
+.record-detail{border-radius:10px}
+.booking-hero{border-radius:10px;overflow:hidden}
+.auth-card{border-radius:12px}
+.empty{border-radius:10px}
+.slot,.cal-day{border-radius:6px}
+.space-item{border-radius:8px}
+.toast{border-radius:10px}
+
+/* --- Status pills: true pills, calmer type --- */
+.status-pill{border-radius:999px;padding:5px 11px;font-weight:800;letter-spacing:.08em}
+.tab-count{border-radius:999px}
+.badge{border-radius:999px}
+
+/* --- Shell: crisper top bar + sidebar, less dead space --- */
+.topbar{box-shadow:0 1px 0 rgba(0,0,0,.4)}
+.topbar-title{font-size:16px}
+.topbar-wordmark{letter-spacing:.18em}
+.dashboard{padding-top:28px}
+.toolbar{padding-bottom:14px}
+:focus-visible{outline-offset:2px}
+
+/* --- Filters grouped into a quiet panel --- */
+.filters{background:var(--surface-1);border:1px solid var(--line-strong);border-radius:10px;padding:14px 16px;margin:20px 0 22px}
+
+/* --- Table: slightly tighter, calmer header --- */
+.data-table th{padding:12px 16px;letter-spacing:.08em}
+.data-table td{padding:13px 16px}
+.dashboard-footnote{margin-top:28px}
+@media(max-width:900px){.kpis{gap:14px}}
+@media(max-width:600px){.kpi{padding:18px 18px 16px}}
