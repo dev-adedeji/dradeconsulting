@@ -22,6 +22,78 @@
   const venueInput = $('#reserveVenue');
   const state = { venue: (venueInput && venueInput.value) || 'training' };
 
+  // Fixed price line: rendered from the read-only pricing endpoint.
+  const priceEl = document.getElementById('reservePrice');
+  const price = { kobo: 0, unit: 'day', seats: false, state: null, available: null, onRequest: false };
+
+  // Whole naira uses no decimals; fractional naira keeps two.
+  function formatNaira(amountNgn) {
+    const whole = Math.abs(amountNgn - Math.round(amountNgn)) < 0.005;
+    return '₦' + Number(whole ? Math.round(amountNgn) : amountNgn).toLocaleString('en-NG', whole ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  // Redraw from the cached quote so guests changes need no new request.
+  function renderPrice() {
+    if (!priceEl) return;
+    priceEl.replaceChildren();
+    if (price.onRequest) {
+      const req = document.createElement('span'); req.className = 'booking-price-request'; req.textContent = 'Price on request — contact us';
+      priceEl.append(req);
+      return;
+    }
+    if (price.kobo <= 0) return;
+    const main = document.createElement('span'); main.className = 'booking-price-main';
+    main.textContent = formatNaira(price.kobo / 100) + (price.seats ? ' per seat per day' : ' per day');
+    priceEl.append(main);
+    if (price.seats) {
+      // Workspace total follows the "Number of people" field.
+      const guestInput = $('[name="guests"]', form);
+      const seats = Math.max(0, Math.floor(Number(guestInput && guestInput.value) || 0));
+      if (seats > 0) {
+        const total = document.createElement('span'); total.className = 'booking-price-total';
+        const strong = document.createElement('b'); strong.textContent = formatNaira((price.kobo / 100) * seats);
+        total.append(strong, document.createTextNode(' total for ' + seats + (seats === 1 ? ' seat' : ' seats')));
+        priceEl.append(total);
+      }
+    }
+    if (price.state && price.available === false) {
+      const note = document.createElement('span'); note.className = 'booking-price-note'; note.textContent = 'Not available on that date';
+      priceEl.append(note);
+    }
+  }
+
+  // Submit is disabled only for "price on request"; failures keep it enabled.
+  function setOnRequest(on) {
+    price.onRequest = on;
+    if (submitBtn) { if (on) submitBtn.disabled = true; else submitBtn.removeAttribute('disabled'); }
+  }
+
+  let pricingSeq = 0;
+  async function loadPrice() {
+    const seq = ++pricingSeq;
+    const dateInput = $('#reserveDate');
+    let url = 'api/pricing.php?venue=' + encodeURIComponent(state.venue);
+    const date = dateInput && dateInput.value ? dateInput.value : '';
+    if (date) url += '&date=' + encodeURIComponent(date);
+    try {
+      const res = await fetch(url, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' });
+      const out = await res.json();
+      if (seq !== pricingSeq) return; // A newer selection won.
+      if (!res.ok || !out || out.ok !== true || !out.venue) throw new Error('pricing failed');
+      price.kobo = Number(out.venue.price_kobo) || 0;
+      price.unit = String(out.venue.price_unit || 'day');
+      price.seats = String(out.venue.key || '') === 'workspace';
+      price.state = out.state || null;
+      price.available = out.available;
+      setOnRequest(price.kobo <= 0);
+    } catch (err) {
+      if (seq !== pricingSeq) return;
+      price.kobo = 0;
+      setOnRequest(false); // Fail open: never block an enquiry.
+    }
+    renderPrice();
+  }
+
   const todayString = () => { const d = new Date(); const a = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return a.toISOString().slice(0, 10); };
   const showToast = (message) => { if (!toast) return; toast.textContent = message; toast.hidden = false; window.setTimeout(() => { toast.hidden = true; }, 5200); };
   const setFeedback = (message, isError) => {
@@ -51,6 +123,7 @@
       el.setAttribute('aria-pressed', String(active));
     });
     fillPurposes(key);
+    loadPrice(); // Refresh the price line for the newly selected space.
   }
 
   $$('.space-option').forEach(btn => btn.addEventListener('click', () => { selectVenue(btn.dataset.option); setFeedback('', false); }));
@@ -62,6 +135,10 @@
 
   const dateInput = $('#reserveDate');
   if (dateInput) dateInput.min = todayString();
+  // Date and guest changes refresh only the price line, never the submit flow.
+  if (dateInput) dateInput.addEventListener('input', () => { loadPrice(); });
+  const guestsInput = $('[name="guests"]', form);
+  if (guestsInput) guestsInput.addEventListener('input', renderPrice);
 
   // Copy the reference to the clipboard from the success panel.
   const copyBtn = document.getElementById('reserveCopy');

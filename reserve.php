@@ -107,6 +107,8 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
               <span class="space-option-cta">Plan an event</span>
             </button>
           </div>
+          <!-- Fixed price line, filled from api/pricing.php by booking.js -->
+          <p class="booking-price" id="reservePrice" aria-live="polite"></p>
           <form id="reserveForm" novalidate>
             <input type="hidden" name="venue" id="reserveVenue" value="<?= drade_h($selected) ?>" />
             <input type="hidden" name="csrf" value="<?= drade_h($csrf) ?>" />
