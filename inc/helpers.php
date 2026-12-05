@@ -420,6 +420,96 @@ function drade_blocked_slot(int $venue_id, string $date, string $start, string $
 }
 
 /**
+ * Day-level bookability for a venue. Hall/outdoor are exclusive whole-day;
+ * workspace is per-seat up to capacity. Consuming = paid, or confirmed with a
+ * live hold (hold_expires_at NULL or future). new/reviewing consume nothing.
+ * Whole-day availability_blocks (NULL start/end) => blocked.
+ *
+ * @return array{state:string,seats_total:?int,seats_left:?int}
+ *   state: 'blocked' | 'booked' | 'held' | 'open'
+ *   seats_total/left: only for seat-based venues (workspace), else null
+ */
+function drade_venue_day_state(int $venueId, string $date): array
+{
+    $result = ['state' => 'open', 'seats_total' => null, 'seats_left' => null];
+
+    try {
+        $pdo = drade_db();
+
+        // Seat-based venues carry a capacity; hall/outdoor leave it NULL.
+        $vStmt = $pdo->prepare('SELECT `capacity` FROM `venues` WHERE `id` = :id LIMIT 1');
+        $vStmt->execute([':id' => $venueId]);
+        $capRow    = $vStmt->fetch();
+        $capacity  = ($capRow === false || $capRow['capacity'] === null)
+            ? null : (int) $capRow['capacity'];
+
+        // Whole-day staff block wins outright, even when seats remain.
+        $bStmt = $pdo->prepare(
+            'SELECT 1 FROM `availability_blocks`'
+            . ' WHERE `venue_id` = :vid AND `block_date` = :d'
+            . ' AND (`start_time` IS NULL OR `end_time` IS NULL) LIMIT 1'
+        );
+        $bStmt->execute([':vid' => $venueId, ':d' => $date]);
+        if ($bStmt->fetchColumn() !== false) {
+            $result['state'] = 'blocked';
+            return $result;
+        }
+
+        // Consuming guests on the day, ignoring times (day granularity).
+        $blocking = " AND ( `status` = 'paid' "
+            . "OR (`status` = 'confirmed' AND (`hold_expires_at` IS NULL OR `hold_expires_at` > NOW())) )";
+
+        try {
+            $sStmt = $pdo->prepare(
+                'SELECT COALESCE(SUM(`guests`), 0) FROM `bookings`'
+                . ' WHERE `venue_id` = :vid AND `booking_date` = :d' . $blocking
+            );
+            $sStmt->execute([':vid' => $venueId, ':d' => $date]);
+            $consumed = (int) $sStmt->fetchColumn();
+        } catch (Throwable $e) {
+            // hold_expires_at absent before migration 003: legacy blocking.
+            drade_log_error('venue_day_state fallback: ' . $e->getMessage());
+            $sStmt = $pdo->prepare(
+                'SELECT COALESCE(SUM(`guests`), 0) FROM `bookings`'
+                . " WHERE `venue_id` = :vid AND `booking_date` = :d"
+                . " AND `status` IN ('confirmed','paid')"
+            );
+            $sStmt->execute([':vid' => $venueId, ':d' => $date]);
+            $consumed = (int) $sStmt->fetchColumn();
+        }
+
+        if ($capacity !== null) {
+            $left = $capacity - $consumed;
+            if ($left < 0) {
+                $left = 0;
+            }
+            $result['seats_total'] = $capacity;
+            $result['seats_left']  = $left;
+            $result['state']       = $left <= 0 ? 'booked' : 'open';
+        } else {
+            $result['state'] = $consumed > 0 ? 'booked' : 'open';
+        }
+    } catch (Throwable $e) {
+        drade_log_error('venue_day_state failed: ' . $e->getMessage());
+    }
+
+    return $result;
+}
+
+/**
+ * Fixed price for a booking: per-seat for seat-based venues, flat otherwise.
+ */
+function drade_venue_amount_kobo(array $venue, int $guests): int
+{
+    $price = (int) ($venue['price_kobo'] ?? 0);
+    if ($price <= 0) {
+        return 0;
+    }
+
+    return $venue['capacity'] !== null ? $price * max(0, $guests) : $price;
+}
+
+/**
  * Validate an ISO date (YYYY-MM-DD) that is not in the past.
  */
 function drade_valid_date(string $date): bool

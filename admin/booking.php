@@ -3,9 +3,10 @@
  * Drade Consulting - admin single booking record.
  *
  * Shows full booking details and exposes the state-changing staff actions
- * (confirm/decline/cancel/refund, set price, staff note, generate payment link,
+ * (confirm/decline/cancel/refund, staff note, generate payment link,
  * WhatsApp message). All actions POST with CSRF then redirect back (PRG) with a
- * flash notice. Payment links are created through the frozen Paystack adapter.
+ * flash notice. Pricing is fixed per venue; confirm stamps the amount. Payment
+ * links are created through the frozen Paystack adapter.
  */
 
 declare(strict_types=1);
@@ -26,7 +27,7 @@ $id = isset($_GET['id']) ? (int) $_GET['id'] : 0;
 /** Load a booking row (with venue name) by id, or null. */
 $loadBooking = static function (PDO $pdo, int $id): ?array {
     $stmt = $pdo->prepare(
-        'SELECT b.*, v.`name` AS venue_name, v.`key` AS venue_key'
+        'SELECT b.*, v.`name` AS venue_name, v.`key` AS venue_key, v.`price_kobo`, v.`capacity`'
         . ' FROM `bookings` b INNER JOIN `venues` v ON v.`id` = b.`venue_id`'
         . ' WHERE b.`id` = :id LIMIT 1'
     );
@@ -67,14 +68,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         switch ($action) {
             case 'confirm':
+                // Status guard: paid/declined/cancelled/refunded cannot be confirmed.
+                if (in_array((string) ($current['status'] ?? ''), ['paid', 'declined', 'cancelled', 'refunded'], true)) {
+                    $_SESSION['flash_error'] = 'This booking can no longer be confirmed.';
+                    break;
+                }
+                // Fixed pricing: stamp the venue price at confirm time (§4.3).
+                $venueRow = ['id' => (int) $current['venue_id'], 'price_kobo' => (int) ($current['price_kobo'] ?? 0), 'capacity' => $current['capacity']];
+                $confirmAmount = 0;
+                try {
+                    if (function_exists('drade_venue_amount_kobo')) {
+                        $confirmAmount = (int) drade_venue_amount_kobo($venueRow, (int) ($current['guests'] ?? 0));
+                    }
+                } catch (Throwable $e) {
+                    drade_log_error('confirm amount failed: ' . $e->getMessage());
+                    $confirmAmount = 0;
+                }
+                if ($confirmAmount <= 0) {
+                    // Unexpected after §4.3 create-time rejection; confirm but warn.
+                    drade_log_error('confirm amount is zero for booking ' . $id);
+                }
                 // Hold window in hours from setting; clamped to at least one hour.
                 $holdHours = max(1, (int) drade_setting('payments_hold_expiry_hours', '24'));
                 $stmt = $pdo->prepare(
-                    'UPDATE `bookings` SET `status` = :s,'
+                    'UPDATE `bookings` SET `status` = :s, `amount_kobo` = :amount,'
                     . ' `hold_expires_at` = DATE_ADD(NOW(), INTERVAL :hours HOUR) WHERE `id` = :id'
                 );
                 // Bind :hours as a real int so it is never interpolated into SQL.
                 $stmt->bindValue(':s', 'confirmed', PDO::PARAM_STR);
+                $stmt->bindValue(':amount', $confirmAmount, PDO::PARAM_INT);
                 $stmt->bindValue(':hours', $holdHours, PDO::PARAM_INT);
                 $stmt->bindValue(':id', $id, PDO::PARAM_INT);
                 $stmt->execute();
@@ -85,6 +107,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 break;
 
             case 'decline':
+                // Paid bookings cannot be declined; use refund instead.
+                if ((string) ($current['status'] ?? '') === 'paid') {
+                    $_SESSION['flash_error'] = 'A paid booking cannot be declined. Use refund instead.';
+                    break;
+                }
                 // Releasing the hold clears hold_expires_at with the status change.
                 $stmt = $pdo->prepare(
                     'UPDATE `bookings` SET `status` = :s, `hold_expires_at` = NULL WHERE `id` = :id'
@@ -97,6 +124,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 break;
 
             case 'cancel':
+                // Only a paid booking can be cancelled (then refunded).
+                if ((string) ($current['status'] ?? '') !== 'paid') {
+                    $_SESSION['flash_error'] = 'Only a paid booking can be cancelled.';
+                    break;
+                }
                 // Releasing the hold clears hold_expires_at with the status change.
                 $stmt = $pdo->prepare(
                     'UPDATE `bookings` SET `status` = :s, `hold_expires_at` = NULL WHERE `id` = :id'
@@ -111,6 +143,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             case 'refund':
                 // Refunds are admin-only; staff role cannot refund (SPEC 2.4/2.3).
                 drade_require_admin_role('admin');
+                // Only a paid booking can be refunded.
+                if ((string) ($current['status'] ?? '') !== 'paid') {
+                    $_SESSION['flash_error'] = 'Only a paid booking can be refunded.';
+                    break;
+                }
                 // Releasing the hold clears hold_expires_at with the status change.
                 $stmt = $pdo->prepare(
                     'UPDATE `bookings` SET `status` = :s, `hold_expires_at` = NULL WHERE `id` = :id'
@@ -124,61 +161,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     : null;
                 drade_audit('refund', 'booking', $id, $refundDetail);
                 $_SESSION['flash_success'] = 'Booking marked as refunded.';
-                break;
-
-            case 'set_price':
-                $rawPrice = isset($_POST['amount']) && is_string($_POST['amount']) ? trim($_POST['amount']) : '';
-                // Accept major units (NGN); strip common formatting characters.
-                $rawPrice = str_replace([',', ' '], '', $rawPrice);
-                $amountMajor = is_numeric($rawPrice) ? (float) $rawPrice : 0.0;
-                $amountKobo  = (int) round($amountMajor * 100);
-
-                if ($amountKobo <= 0) {
-                    $_SESSION['flash_error'] = 'Enter a price greater than zero.';
-                    break;
-                }
-
-                $newStatus = (string) ($current['status'] ?? '');
-                $setConfirmed = in_array($newStatus, ['new', 'reviewing'], true);
-
-                $sql = 'UPDATE `bookings` SET `amount_kobo` = :amount, `price_set_at` = NOW()';
-                if ($setConfirmed) {
-                    // Confirming via price must set a hold window, not hold forever.
-                    $sql .= ', `status` = :status, `hold_expires_at` = DATE_ADD(NOW(), INTERVAL :hours HOUR)';
-                }
-                $sql .= ' WHERE `id` = :id';
-                $stmt = $pdo->prepare($sql);
-                $stmt->bindValue(':amount', $amountKobo, PDO::PARAM_INT);
-                $stmt->bindValue(':id', $id, PDO::PARAM_INT);
-                if ($setConfirmed) {
-                    $stmt->bindValue(':status', 'confirmed', PDO::PARAM_STR);
-                    // Bind as int so INTERVAL is never interpolated into SQL.
-                    $stmt->bindValue(':hours', max(1, (int) drade_setting('payments_hold_expiry_hours', '24')), PDO::PARAM_INT);
-                }
-                $stmt->execute();
-
-                $conflict = drade_overlapping_booking(
-                    (int) $current['venue_id'],
-                    (string) $current['booking_date'],
-                    substr((string) $current['start_time'], 0, 5),
-                    substr((string) $current['end_time'], 0, 5),
-                    (string) $current['reference']
-                );
-
-                if ($conflict !== null) {
-                    $otherRef = (string) ($conflict['reference'] ?? '');
-                    $_SESSION['flash_error'] = 'Price saved, but another confirmed booking '
-                        . $otherRef . ' overlaps this slot. Please review before collecting payment.';
-                } else {
-                    $_SESSION['flash_success'] = 'Price set to ' . drade_money($amountKobo, (string) ($current['currency'] ?? 'NGN')) . '.';
-                    if ($setConfirmed) {
-                        $_SESSION['flash_success'] = 'Price set and booking confirmed.';
-                    }
-                }
-
-                // Audit-log the price change with its formatted amount (fail-safe).
-                drade_log_activity($id, $staffId, 'price_set', drade_money_display($amountKobo, (string) ($current['currency'] ?? 'NGN')));
-                drade_audit('booking_status', 'booking', $id, 'price_set ' . drade_money_display($amountKobo, (string) ($current['currency'] ?? 'NGN')));
                 break;
 
             case 'staff_note':
@@ -199,10 +181,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $_SESSION['flash_error'] = 'Confirm the booking before generating a payment link.';
                     break;
                 }
-                if ((int) $current['amount_kobo'] <= 0) {
-                    $_SESSION['flash_error'] = 'Set a price first.';
-                    break;
-                }
+                // Price is fixed and stamped at confirm; no manual price guard remains.
 
                 $result = drade_paystack_init($current);
                 if (empty($result['ok']) || empty($result['data']['authorization_url'])) {
@@ -343,7 +322,6 @@ $activityLabels = [
     'status_declined'        => 'Booking declined',
     'status_cancelled'       => 'Booking cancelled',
     'status_refunded'        => 'Booking refunded',
-    'price_set'              => 'Price set',
     'payment_link_generated' => 'Payment link generated',
     'paid'                   => 'Payment received',
     'note_added'             => 'Staff note added',
@@ -401,9 +379,8 @@ $priceSet       = $amountKobo > 0;
 $bookingPrimary = null; // which action the rail emphasises for this status
 if ($status === 'new' || $status === 'reviewing') {
     $bookingPrimary = 'confirm';
-} elseif ($status === 'confirmed' && !$priceSet) {
-    $bookingPrimary = 'price';
 } elseif ($status === 'confirmed') {
+    // 'price' can no longer occur: pricing is fixed and stamped at confirm.
     $bookingPrimary = 'link';
 }
 
@@ -538,7 +515,6 @@ $shareLink = $flashLink !== '' ? $flashLink : $payLink;
           <div><b>Gateway</b><?= $disp((string) ($booking['gateway'] ?? '')) ?></div>
           <div><b>Gateway ref</b><?= $disp((string) ($booking['gateway_ref'] ?? '')) ?></div>
           <div><b>Payment verified</b><?= $disp((string) ($booking['payment_verified_at'] ?? '')) ?></div>
-          <div><b>Price set</b><?= $disp((string) ($booking['price_set_at'] ?? '')) ?></div>
         </div>
       </div>
     </section>
@@ -576,25 +552,6 @@ $shareLink = $flashLink !== '' ? $flashLink : $payLink;
       <?php endif; ?>
     </section>
 
-    <?php if ($bookingPrimary === 'price'): ?>
-      <!-- Price is the next step: this card leads the rail for that case. -->
-      <section class="record-detail booking-pricecard">
-        <h3 class="booking-card-title">Set price</h3>
-        <p class="booking-card-kicker">Suggested next step</p>
-        <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>" class="record-price-form">
-          <?= drade_csrf_field() ?>
-          <input type="hidden" name="action" value="set_price">
-          <label>Amount (NGN)
-            <input type="number" name="amount" min="0" step="0.01" inputmode="decimal"
-                   value="<?= $amountKobo > 0 ? drade_h(number_format($amountKobo / 100, 2, '.', '')) : '' ?>"
-                   placeholder="e.g. 150000">
-          </label>
-          <button class="btn" type="submit">Save price</button>
-        </form>
-        <p class="smallprint">Setting a price on a new/reviewing request also confirms it.</p>
-      </section>
-    <?php endif; ?>
-
     <section class="record-detail booking-actions">
       <h3 class="booking-card-title">Actions</h3>
       <?php if ($bookingPrimary === 'confirm' || $bookingPrimary === 'link'): ?>
@@ -602,12 +559,12 @@ $shareLink = $flashLink !== '' ? $flashLink : $payLink;
       <?php endif; ?>
 
       <?php if ($bookingPrimary === 'link'): ?>
-        <!-- Payment link is the next step once price is set and confirmed. -->
+        <!-- Payment link is the next step once the booking is confirmed. -->
         <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>" class="record-simple-form">
           <?= drade_csrf_field() ?>
           <input type="hidden" name="action" value="generate_link">
           <div class="smallprint">
-            Creates a Paystack checkout for the customer. Requires status confirmed and a price above zero.
+            Creates a Paystack checkout for the customer. Requires status confirmed.
           </div>
           <button class="btn" type="submit">Generate payment link</button>
         </form>
@@ -619,10 +576,6 @@ $shareLink = $flashLink !== '' ? $flashLink : $payLink;
           <input type="hidden" name="action" value="confirm">
           <button class="btn<?= $bookingPrimary === 'confirm' ? '' : ' btn-outline' ?>" type="submit">Confirm</button>
         </form>
-        <?php if ($bookingPrimary !== 'price'): ?>
-          <!-- JS opens the price dialog; without JS the form renders inline below -->
-          <button class="btn btn-outline" type="button" data-modal-open="modal-set-price">Set price</button>
-        <?php endif; ?>
         <?php if ($whatsappLink !== ''): ?>
           <a class="btn btn-outline" href="<?= drade_h($whatsappLink) ?>" target="_blank" rel="noopener">Message customer (WhatsApp)</a>
         <?php endif; ?>
@@ -633,7 +586,7 @@ $shareLink = $flashLink !== '' ? $flashLink : $payLink;
           <?= drade_csrf_field() ?>
           <input type="hidden" name="action" value="generate_link">
           <div class="smallprint">
-            Creates a Paystack checkout for the customer. Requires status confirmed and a price above zero.
+            Creates a Paystack checkout for the customer. Requires status confirmed.
           </div>
           <button class="btn btn-outline" type="submit">Generate payment link</button>
         </form>
@@ -659,34 +612,6 @@ $shareLink = $flashLink !== '' ? $flashLink : $payLink;
         </form>
       </div>
     </section>
-
-    <?php if ($bookingPrimary !== 'price'): ?>
-      <!-- Set price moved from a permanent card into a dialog (inline fallback) -->
-      <div class="modal" id="modal-set-price">
-        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-set-price-title">
-          <div class="modal-head">
-            <h3 class="modal-title" id="modal-set-price-title">Set price</h3>
-            <button class="modal-close" type="button" data-modal-close aria-label="Close dialog"><?= drade_icon('x', 16) ?></button>
-          </div>
-          <p class="modal-intro">Enter the agreed amount in naira. On a new or reviewing request this also confirms the booking.</p>
-          <div class="modal-body">
-            <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>">
-              <?= drade_csrf_field() ?>
-              <input type="hidden" name="action" value="set_price">
-              <label>Amount (NGN)
-                <input type="number" name="amount" min="0" step="0.01" inputmode="decimal"
-                       value="<?= $amountKobo > 0 ? drade_h(number_format($amountKobo / 100, 2, '.', '')) : '' ?>"
-                       placeholder="e.g. 150000">
-              </label>
-              <div class="modal-actions">
-                <button class="btn btn-outline btn-sm" type="button" data-modal-close>Cancel</button>
-                <button class="btn" type="submit">Save price</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      </div>
-    <?php endif; ?>
 
     <section class="record-detail booking-notecard">
       <h3 class="booking-card-title">Staff note</h3>

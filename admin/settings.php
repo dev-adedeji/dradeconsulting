@@ -3,7 +3,7 @@
  * Drade Consulting - admin settings console (Admin v2).
  *
  * Four visible tabbed panels driven by ?tab= (no-JS links):
- *   spaces        - list + edit venues (name/capacity/description/image_url/active)
+ *   spaces        - list + edit venues (name/capacity/price/description/image/active)
  *   rates         - CRUD over the `rates` table (admin-only)
  *   rules         - booking_rules_* settings keys
  *   payments      - payments_* settings keys (+ TEST badge)
@@ -136,12 +136,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $descr   = $postString('description', 5000);
             $image   = $postString('image_url', 255);
             $active  = $postFlag('active');
+            $priceRaw = $postString('price_ngn', 20);
+            $priceUnit = $postString('price_unit', 10);
+            if (!in_array($priceUnit, ['day', 'flat'], true)) {
+                $priceUnit = 'day';
+            }
+            // Accept formatted NGN (e.g. "150,000") and store kobo.
+            $priceClean = str_replace([',', ' '], '', $priceRaw);
+            $priceKobo  = 0;
 
             if ($venueId <= 0) {
                 $errors[] = 'Choose a space to save.';
             }
             if ($name === '') {
                 $errors[] = 'A space name is required.';
+            }
+            if ($priceClean !== '' && !is_numeric($priceClean)) {
+                $errors[] = 'Enter the price as a number (e.g. 150000).';
+            } elseif ($priceClean !== '') {
+                $priceKobo = (int) round(((float) $priceClean) * 100);
+                if ($priceKobo < 0) {
+                    $priceKobo = 0;
+                }
             }
             if ($image !== '' && filter_var($image, FILTER_VALIDATE_URL) === false
                 && strpos($image, '/') !== 0) {
@@ -153,7 +169,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($errors === []) {
                 $stmt = $pdo->prepare(
                     'UPDATE `venues` SET `name` = :n, `capacity` = :c, `description` = :d,'
-                    . ' `image_url` = :i, `active` = :a WHERE `id` = :id'
+                    . ' `image_url` = :i, `active` = :a, `price_kobo` = :p, `price_unit` = :u WHERE `id` = :id'
                 );
                 $stmt->execute([
                     ':n'  => $name,
@@ -161,6 +177,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':d'  => $descr,
                     ':i'  => $image,
                     ':a'  => $active,
+                    ':p'  => $priceKobo, // fixed price stored in kobo
+                    ':u'  => $priceUnit,
                     ':id' => $venueId,
                 ]);
                 drade_audit('space_update', 'venue', $venueId); // audit each space write
@@ -472,7 +490,8 @@ try {
 
     if ($activeTab === 'spaces' || $activeTab === 'rates') {
         $venues = $pdo->query(
-            'SELECT `id`, `key`, `name`, `capacity`, `description`, `image_url`, `active`'
+            'SELECT `id`, `key`, `name`, `capacity`, `description`, `image_url`, `active`,'
+            . ' `price_kobo`, `price_unit`'
             . ' FROM `venues` ORDER BY `id` ASC'
         )->fetchAll() ?: [];
     }
@@ -497,6 +516,18 @@ $setting = static function (array $current, string $key, string $default = ''): 
 };
 
 $lastAdmin = $isAdmin ? ($activeAdminCount($pdo) <= 1) : true;
+
+/** Format a venue's fixed price for the spaces list (e.g. "₦150,000 / day"). */
+$venuePriceLabel = static function (array $v): string {
+    $kobo = (int) ($v['price_kobo'] ?? 0);
+    if ($kobo <= 0) {
+        return 'Not set';
+    }
+    $unit = (string) ($v['price_unit'] ?? 'day');
+    $suffix = $unit === 'flat' ? ' flat' : ' / ' . ($unit === 'hour' ? 'hour' : 'day');
+
+    return drade_money_display($kobo, 'NGN') . $suffix;
+};
 
 // Spaces editor is server-driven: ?edit=ID prefills (and opens) the dialog.
 $editVenue    = null;
@@ -562,6 +593,7 @@ require __DIR__ . '/partials/header.php';
                 <div class="space-item-meta">
                   <?= drade_h((string) $v['key']) ?>
                   <?php if ($v['capacity'] !== null): ?>&middot; up to <?= (int) $v['capacity'] ?> guests<?php endif; ?>
+                  &middot; <?= drade_h($venuePriceLabel($v)) ?>
                 </div>
               </div>
               <div class="space-item-side">
@@ -603,6 +635,25 @@ require __DIR__ . '/partials/header.php';
               </label>
               <label>Capacity (guests)
                 <input type="number" name="capacity" min="0" step="1" inputmode="numeric" placeholder="Leave blank if unlimited" value="<?= $editVenue !== null && $editVenue['capacity'] !== null ? (int) $editVenue['capacity'] : '' ?>">
+              </label>
+              <?php
+                // Price shown in naira; stored as kobo. 0 means "not set".
+                $editPriceKobo = $editVenue !== null ? (int) ($editVenue['price_kobo'] ?? 0) : 0;
+                $editPriceNgn  = $editPriceKobo > 0 ? number_format($editPriceKobo / 100, 2, '.', '') : '';
+                $editPriceUnit = $editVenue !== null ? (string) ($editVenue['price_unit'] ?? 'day') : 'day';
+                if (!in_array($editPriceUnit, ['day', 'flat'], true)) {
+                    $editPriceUnit = 'day';
+                }
+              ?>
+              <label>Price (NGN)
+                <input type="text" name="price_ngn" inputmode="decimal" placeholder="e.g. 150000 (blank = not set)" value="<?= drade_h($editPriceNgn) ?>">
+              </label>
+              <p class="help">Workspace charges this per guest; other spaces charge it per booking day.</p>
+              <label>Price unit
+                <select name="price_unit">
+                  <option value="day"<?= $editPriceUnit === 'day' ? ' selected' : '' ?>>Per day</option>
+                  <option value="flat"<?= $editPriceUnit === 'flat' ? ' selected' : '' ?>>Flat</option>
+                </select>
               </label>
               <label>Description
                 <textarea name="description" rows="4" maxlength="5000"><?= $editVenue !== null ? drade_h((string) ($editVenue['description'] ?? '')) : '' ?></textarea>
