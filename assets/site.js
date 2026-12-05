@@ -206,6 +206,11 @@
     try {
       const out = await postJson('api/create-booking.php', payload);
       if (out.ok && out.data.reference) {
+        // Pay-in-popup forward-compat: if the API returns a payment URL,
+        // go to checkout instead of showing the success panel. The current
+        // API never returns one, so behaviour is unchanged until that backend lands.
+        const paymentUrl = out.data.payment_url || out.data.authorization_url;
+        if (paymentUrl) { window.location.href = paymentUrl; return; }
         displayResponse('#bookingFeedback','',false);
         const ref=$('#bookingRef'); if(ref) ref.textContent=out.data.reference;
         const wa=$('#bookingWhatsapp');
