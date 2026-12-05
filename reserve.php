@@ -39,7 +39,7 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
 <meta name="theme-color" content="#080a0c" />
 <!-- SEO: unique title targeting Utako/Abuja space hire -->
 <title>Book a Training Hall or Shared Workspace in Utako, Abuja | Drade Consulting</title>
-<meta name="description" content="Reserve a training hall, shared workspace or outdoor event space in Utako, Abuja. Send a booking request with your date and time — our team confirms availability and price." />
+<meta name="description" content="Reserve a training hall, shared workspace or outdoor event space in Utako, Abuja. Send a booking request with your date and time — our team confirms availability and the price is fixed." />
 <link rel="canonical" href="https://dradeconsulting.com.ng/reserve.php" />
 <meta property="og:title" content="Book a Space in Utako, Abuja | Drade Consulting" />
 <meta property="og:description" content="Training hall, shared workspace and outdoor event space hire in Utako, Abuja." />
@@ -72,7 +72,7 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
       <div class="container" style="max-width:900px;">
         <span class="section-kicker">SPACE RESERVATIONS</span>
         <h1 style="font-size:clamp(30px,5vw,48px);letter-spacing:-.05em;margin:16px 0 18px;">Book a training hall, workspace or event space in Utako, Abuja</h1>
-        <p style="color:#b9bab9;line-height:1.85;max-width:640px;">Tell us which space, date and time you need. Send a request and our team will confirm availability and price. A request is not yet a confirmed reservation.</p>
+        <p style="color:#b9bab9;line-height:1.85;max-width:640px;">Tell us which space, date and time you need. Send a request and our team will confirm availability. The price is fixed — no surprises. A request is not yet a confirmed reservation.</p>
         <div class="reserve-hero-meta">
           <span><i aria-hidden="true">&#10003;</i> Free to request</span>
           <span><i aria-hidden="true">&#10003;</i> No payment until confirmed</span>
@@ -87,7 +87,7 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
           <div class="form-heading">
             <span>BOOKING REQUEST</span>
             <h2 style="margin:9px 0 0;letter-spacing:-.045em;">Choose your space and preferred slot</h2>
-            <p>Pick a space, tell us your slot, and we will confirm availability and pricing by email.</p>
+            <p>Pick a space, tell us your slot, and we will confirm availability by email. The price is fixed.</p>
           </div>
           <div class="space-selector" role="group" aria-label="Select a space">
             <!-- Rich space cards; keys unchanged for the API -->
@@ -134,7 +134,7 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
             <div class="booking-success" id="reserveSuccess" hidden tabindex="-1">
               <div class="booking-success-badge" aria-hidden="true">&#10003;</div>
               <h3>Request received</h3>
-              <p>Keep your reference handy. Our team will confirm availability and price, then send you a secure payment link.</p>
+              <p>Keep your reference handy. Our team will confirm availability, then send you a secure payment link.</p>
               <div class="booking-success-ref">
                 <span>Reference</span>
                 <b id="reserveRef"></b>
@@ -142,7 +142,7 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
               </div>
               <ol class="booking-success-steps">
                 <li><i aria-hidden="true">1</i> We review availability for your chosen slot.</li>
-                <li><i aria-hidden="true">2</i> We confirm the price with you by email or WhatsApp.</li>
+                <li><i aria-hidden="true">2</i> We confirm availability and send a secure payment link.</li>
                 <li><i aria-hidden="true">3</i> You pay securely online &mdash; only once confirmed.</li>
               </ol>
               <div class="booking-success-cta">

@@ -838,7 +838,7 @@ require __DIR__ . '/partials/header.php';
       </div>
       <!-- Plain-language role explainer so the role buttons make sense at a glance -->
       <p class="settings-note">
-        <strong>Staff</strong> can view bookings, confirm them, set price, generate payment links and manage availability.
+        <strong>Staff</strong> can view bookings, confirm them, generate payment links and manage availability.
         <strong>Admin</strong> can also refund, edit settings and manage staff. &ldquo;Make staff&rdquo; / &ldquo;Make admin&rdquo;
         changes a user&rsquo;s role. The last active admin can&rsquo;t be demoted or deactivated.
       </p>

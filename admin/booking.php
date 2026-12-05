@@ -74,7 +74,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     break;
                 }
                 // Fixed pricing: stamp the venue price at confirm time (§4.3).
-                $venueRow = ['id' => (int) $current['venue_id'], 'price_kobo' => (int) ($current['price_kobo'] ?? 0), 'capacity' => $current['capacity']];
+                $venueRow = ['key' => (string) ($current['venue_key'] ?? ''), 'id' => (int) $current['venue_id'], 'price_kobo' => (int) ($current['price_kobo'] ?? 0), 'capacity' => $current['capacity']];
                 $confirmAmount = 0;
                 try {
                     if (function_exists('drade_venue_amount_kobo')) {
@@ -85,8 +85,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $confirmAmount = 0;
                 }
                 if ($confirmAmount <= 0) {
-                    // Unexpected after §4.3 create-time rejection; confirm but warn.
-                    drade_log_error('confirm amount is zero for booking ' . $id);
+                    // Never confirm at zero: the space needs a fixed price first.
+                    $_SESSION['flash_error'] = 'Set a price for this space first';
+                    break;
                 }
                 // Hold window in hours from setting; clamped to at least one hour.
                 $holdHours = max(1, (int) drade_setting('payments_hold_expiry_hours', '24'));
@@ -288,14 +289,17 @@ $payLink = $payToken !== ''
     ? 'pay.php?ref=' . rawurlencode((string) $booking['reference']) . '&t=' . rawurlencode($payToken)
     : '';
 
-// Advisory conflict check for display (does not block).
-$conflict = drade_overlapping_booking(
-    (int) $booking['venue_id'],
-    (string) $booking['booking_date'],
-    substr((string) $booking['start_time'], 0, 5),
-    substr((string) $booking['end_time'], 0, 5),
-    (string) $booking['reference']
-);
+// Advisory day-state conflict check (does not block); only booked/held days warn.
+$conflictState = 'open';
+try {
+    $dayState = drade_venue_day_state((int) $booking['venue_id'], (string) $booking['booking_date']);
+    $conflictState = (string) ($dayState['state'] ?? 'open');
+} catch (Throwable $e) {
+    drade_log_error('booking day_state failed: ' . $e->getMessage());
+}
+// A confirmed/paid booking is itself the day consumer: not a conflict.
+$conflict = ($conflictState === 'booked' || $conflictState === 'held')
+    && !in_array($status, ['confirmed', 'paid'], true);
 
 // WhatsApp click-to-chat (only when enabled and a number is configured).
 $whatsappEnabled = (string) drade_setting('whatsapp_enabled', '0') === '1';
@@ -473,11 +477,11 @@ $shareLink = $flashLink !== '' ? $flashLink : $payLink;
       </div>
     </section>
 
-    <?php if ($conflict !== null): ?>
-      <!-- Overlap warning stays prominent, directly under the header band. -->
+    <?php if ($conflict): ?>
+      <!-- Day-state warning stays prominent, directly under the header band. -->
       <div class="conflict">
-        Heads up: booking <?= drade_h((string) ($conflict['reference'] ?? '')) ?> already holds an
-        overlapping confirmed/paid slot for this space and date.
+        Heads up: another booking already <?= $conflictState === 'held' ? 'holds' : 'takes' ?> this whole day
+        for this space, so confirming would double-book it.
       </div>
     <?php endif; ?>
 

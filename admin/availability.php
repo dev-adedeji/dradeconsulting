@@ -7,10 +7,10 @@
  * the redirect-after-post pattern with a flash notice.
  *
  * Admin v2 adds a month calendar, a per-day slot grid, and an Edit Availability
- * panel. Day status is Blocked > Booked > Requested > Available, derived via
- * drade_venue_day_state(): hall/outdoor are exclusive whole days; workspace
- * counts seats and is only Booked when full. All GET state lives in the query
- * string (month, venue, day) so prev/next navigation works without JS.
+ * panel. Day status is Blocked > Booked > Held > Requested > Available, derived
+ * via drade_venue_day_state(): hall/outdoor are exclusive whole days (Held when
+ * just live holds, Booked when paid); workspace counts seats. All GET state
+ * lives in the query string (month, venue, day) so prev/next navigation works.
  */
 
 declare(strict_types=1);
@@ -196,10 +196,15 @@ foreach ($venues as $v) {
     }
 }
 
-// Seat capacity: 20 for workspace (NULL capacity means an exclusive whole-day space).
-$seatCapacity = $selectedVenue !== null && $selectedVenue['capacity'] !== null
-    ? (int) $selectedVenue['capacity'] : 0;
-$isSeatedVenue = $seatCapacity > 0;
+// Seat-based is the workspace key; 20 seats when capacity is NULL. A hall with
+// a capacity set stays an exclusive whole-day space.
+$isSeatedVenue = $selectedVenue !== null && (string) ($selectedVenue['key'] ?? '') === 'workspace';
+$seatCapacity  = $isSeatedVenue
+    ? (($selectedVenue['capacity'] !== null && (int) $selectedVenue['capacity'] > 0)
+        ? (int) $selectedVenue['capacity'] : 20)
+    : 0;
+$holdExpires = [];   // whole-day held date => earliest hold limit (string|null)
+$seatTotals  = [];   // workspace date => [total, left] from the day-state helper
 
 try {
     if ($selectedVenueId > 0) {
@@ -250,11 +255,15 @@ try {
             $state = null;
             try {
                 if (function_exists('drade_venue_day_state')) {
-                    $s = drade_venue_day_state($selectedVenueId, $iso);
-                    $state = isset($s['state']) ? (string) $s['state'] : null;
+                    $dayInfo = drade_venue_day_state($selectedVenueId, $iso);
+                    $state = isset($dayInfo['state']) ? (string) $dayInfo['state'] : null;
                 }
             } catch (Throwable $e) {
                 drade_log_error('availability day_state failed: ' . $e->getMessage());
+            }
+            // Keep the helper's real seat figures for workspace days.
+            if (isset($dayInfo) && isset($dayInfo['seats_total']) && $dayInfo['seats_total'] !== null) {
+                $seatTotals[$iso] = [(int) $dayInfo['seats_total'], max(0, (int) ($dayInfo['seats_left'] ?? 0))];
             }
             if ($state === null) {
                 // Fallback: same rules from the rows read above.
@@ -269,6 +278,10 @@ try {
             }
             if ($state === 'booked') {
                 $dayFlags[$iso]['booked'] = true;
+            } elseif ($state === 'held') {
+                // Whole-day space with live holds only: show Held separately.
+                $dayFlags[$iso]['held'] = true;
+                $holdExpires[$iso] = isset($dayInfo['hold_expires_at']) ? $dayInfo['hold_expires_at'] : null;
             }
             $weekdayStates[(int) $cursor->format('N')][$state] = true;
             $cursor = $cursor->modify('+1 day');
@@ -298,11 +311,11 @@ try {
 
 /**
  * Derive one date's state with the spec precedence.
- * Blocked > Booked > Requested > Available; workspace days also read the
- * helper's seat state so a part-full day stays Available.
+ * Blocked > Booked > Held > Requested > Available; workspace days also read
+ * the helper's seat state so a part-full day stays Available.
  */
 $dayStatus = static function (string $date) use ($dayFlags): string {
-    foreach (['blocked', 'booked', 'requested'] as $state) {
+    foreach (['blocked', 'booked', 'held', 'requested'] as $state) {
         if (!empty($dayFlags[$date][$state])) {
             return $state;
         }
@@ -310,9 +323,21 @@ $dayStatus = static function (string $date) use ($dayFlags): string {
     return 'available';
 };
 
+// Whole hours left on a live hold, for the "Held · Nh left" label (>0 only).
+$holdHoursLeft = static function (?string $expires): int {
+    if ($expires === null || $expires === '') {
+        return 0;
+    }
+    $ts = strtotime($expires);
+    if ($ts === false) {
+        return 0;
+    }
+    return max(0, (int) ceil(($ts - time()) / 3600));
+};
+
 // weekday index => shown state, using the same precedence as a single day.
 $weekdayStatus = static function (int $n) use ($weekdayStates): string {
-    foreach (['blocked', 'booked', 'requested'] as $state) {
+    foreach (['blocked', 'booked', 'held', 'requested'] as $state) {
         if (!empty($weekdayStates[$n][$state])) {
             return $state;
         }
@@ -347,8 +372,9 @@ $slotEndHour   = 20;
 $slots         = [];
 $nowSlot       = new DateTimeImmutable('now');
 if ($selectedDay !== '') {
-    // Whole-day spaces: a consuming booking blocks the entire day (§4.5).
-    $exclusiveBooked = !$isSeatedVenue && $dayStatus($selectedDay) === 'booked';
+    // Whole-day spaces: a consuming booking takes the entire day (§4.5).
+    $exclusiveState = !$isSeatedVenue ? $dayStatus($selectedDay) : 'available';
+    $exclusiveTaken = in_array($exclusiveState, ['booked', 'held'], true);
 
     for ($h = $slotStartHour; $h < $slotEndHour; $h++) {
         $slotBegin  = sprintf('%02d:00', $h);
@@ -356,10 +382,10 @@ if ($selectedDay !== '') {
 
         // Hour-level state: strongest interval covering this hour wins.
         $state = 'available';
-        if ($exclusiveBooked) {
-            $state = 'booked';
+        if ($exclusiveTaken) {
+            $state = $exclusiveState; // whole day reads Booked or Held
         } else {
-            foreach (['blocked', 'booked', 'requested'] as $candidate) {
+            foreach (['blocked', 'booked', 'held', 'requested'] as $candidate) {
                 if (empty($stateTimes[$selectedDay][$candidate])) {
                     continue;
                 }
@@ -382,7 +408,8 @@ if ($selectedDay !== '') {
             'start'     => $slotBegin,
             'end'       => $slotFinish,
             'state'     => $state,
-            'remaining' => null,
+            'remaining' => $state === 'held'
+                ? $holdHoursLeft($holdExpires[$selectedDay] ?? null) : null,
         ];
     }
 }
@@ -396,19 +423,24 @@ $statusLabels = [
 ];
 
 // Month caption label for one date: exclusive spaces say whole-day; seats say taken/total.
-$dayLabel = static function (string $iso, string $state) use ($isSeatedVenue, $seatCapacity, $seatsUsed, $statusLabels): string {
+$dayLabel = static function (string $iso, string $state) use ($isSeatedVenue, $seatCapacity, $seatsUsed, $statusLabels, $holdExpires, $holdHoursLeft): string {
     if ($isSeatedVenue) {
         $taken = min($seatCapacity, max(0, (int) ($seatsUsed[$iso] ?? 0)));
         return $taken . ' / ' . $seatCapacity . ' taken';
     }
-    return $statusLabels[$state];
+    if ($state === 'held') {
+        // Whole-day held day carries the hours left on its live hold.
+        $hrs = $holdHoursLeft($holdExpires[$iso] ?? null);
+        return $hrs > 0 ? 'Held · ' . $hrs . 'h left' : 'Held';
+    }
+    return $statusLabels[$state] ?? $statusLabels['available'];
 };
 
 // Labels for calendar dots: strongest-first, up to 3 per day (spec 1.8).
 function drade_cal_dots(string $status, array $labels): array
 {
     // v2.4 helper: dots encode state without relying on colour alone (aria-label).
-    $order = ['blocked', 'booked', 'requested', 'available'];
+    $order = ['blocked', 'booked', 'held', 'requested', 'available'];
     $out = [];
     foreach ($order as $key) {
         if ($key === $status) {
@@ -534,7 +566,10 @@ require __DIR__ . '/partials/header.php';
     <div class="legend" aria-label="Status legend">
       <span class="legend-item"><span class="legend-swatch available" aria-hidden="true"></span>Available</span>
       <span class="legend-item"><span class="legend-swatch requested" aria-hidden="true"></span>Requested — enquiry, does not block</span>
-      <span class="legend-item"><span class="legend-swatch booked" aria-hidden="true"></span><?= $isSeatedVenue ? 'Booked — all seats taken' : 'Booked — whole day held or paid' ?></span>
+      <?php if (!$isSeatedVenue): ?>
+        <span class="legend-item"><span class="legend-swatch held" aria-hidden="true"></span>Held — confirmed, awaiting payment</span>
+      <?php endif; ?>
+      <span class="legend-item"><span class="legend-swatch booked" aria-hidden="true"></span><?= $isSeatedVenue ? 'Booked — all seats taken' : 'Booked — whole day paid' ?></span>
       <span class="legend-item"><span class="legend-swatch blocked" aria-hidden="true"></span>Blocked</span>
     </div>
 
@@ -545,8 +580,12 @@ require __DIR__ . '/partials/header.php';
           <h3 class="slots-title" id="avail-slots-heading">Slots — <?= drade_h($selectedDay) ?></h3>
           <?php if ($isSeatedVenue): ?>
             <!-- Workspace: per-seat capacity shown for the selected day. -->
+            <?php
+              $selTotal = $seatTotals[$selectedDay][0] ?? $seatCapacity;
+              $selLeft  = $seatTotals[$selectedDay][1] ?? max(0, $seatCapacity - (int) ($seatsUsed[$selectedDay] ?? 0));
+            ?>
             <span class="slots-seats">
-              <?= drade_h((string) min($seatCapacity, max(0, (int) ($seatsUsed[$selectedDay] ?? 0)))) ?> / <?= drade_h((string) $seatCapacity) ?> taken
+              <?= drade_h((string) max(0, $selTotal - $selLeft)) ?> / <?= drade_h((string) $selTotal) ?> taken
             </span>
           <?php endif; ?>
           <a class="btn btn-outline btn-sm" href="<?= drade_avail_url('availability.php', ['venue' => $selectedVenueId ?: null, 'month' => $monthStart->format('Y-m'), 'day' => $selectedDay, 'block' => '1']) ?>">Block whole day</a>
@@ -554,9 +593,13 @@ require __DIR__ . '/partials/header.php';
         <div class="slot-grid">
           <?php foreach ($slots as $slot): ?>
             <?php
-              $slotLabel = $statusLabels[$slot['state']];
-              // Whole-day spaces report a consuming booking as booked all day.
-              $slotAria  = $slotLabel;
+              $slotLabel = $statusLabels[$slot['state']] ?? $statusLabels['available'];
+              // Held slots show hours left on the live hold beside the label.
+              $slotRemaining = ($slot['state'] === 'held' && (int) ($slot['remaining'] ?? 0) > 0)
+                  ? 'Held · ' . (int) $slot['remaining'] . 'h left'
+                  : '';
+              // Whole-day spaces report a consuming booking as booked/held all day.
+              $slotAria  = $slotRemaining !== '' ? $slotRemaining : $slotLabel;
               // Slot links carry modal prefill hooks; href stays the no-JS fallback.
               $slotUrl   = drade_avail_url('availability.php', [
                   'venue' => $selectedVenueId ?: null,
@@ -574,6 +617,9 @@ require __DIR__ . '/partials/header.php';
                aria-label="<?= drade_h($slot['start'] . ' to ' . $slot['end'] . ' — ' . $slotAria) ?>">
               <span class="slot-time"><?= drade_h($slot['start']) ?>&ndash;<?= drade_h($slot['end']) ?></span>
               <span class="slot-state"><?= drade_h($slotLabel) ?></span>
+              <?php if ($slotRemaining !== ''): ?>
+                <span class="slot-remaining"><?= drade_h($slotRemaining) ?></span>
+              <?php endif; ?>
             </a>
           <?php endforeach; ?>
         </div>

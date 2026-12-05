@@ -57,7 +57,7 @@ $amountLabel = ($booking && $amountKobo > 0) ? drade_money($amountKobo) : '';
 $isPaid      = ($status === 'paid');
 
 $isConfirmed = in_array($status, ['confirmed', 'paid'], true);
-$message = 'Thank you. We have received your booking request and will confirm availability and price shortly.';
+$message = 'Thank you. We have received your booking request and will email you to confirm availability; the price is fixed.';
 if ($isPaid)        { $message = 'Thank you. Your payment has been received and your booking is confirmed.'; }
 elseif ($isConfirmed){ $message = 'Your booking is confirmed. You can complete payment using the secure link we sent you.'; }
 

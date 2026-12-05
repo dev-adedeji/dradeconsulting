@@ -285,7 +285,7 @@ try {
         'Time'      => $timeLabel,
         'Guests'    => (string) $guests,
     ];
-    $intro = 'Thank you for your booking request. We have received it and will confirm availability and pricing shortly.';
+    $intro = 'Thank you for your booking request. We have received it and will email you to confirm availability; the price is fixed.';
     $html  = drade_email_template('We received your request', $rows, $intro);
     $text  = drade_email_text('We received your request', $rows, $intro);
     drade_send_mail($email, 'We received your booking request', $text, null, $html);

@@ -109,17 +109,24 @@ if ($date !== '' && !drade_valid_date($date)) {
 $start = isset($_GET['start']) ? trim((string) $_GET['start']) : '';
 $end   = isset($_GET['end']) ? trim((string) $_GET['end']) : '';
 
-$hasSlot = ($date !== '' && drade_valid_time($start) && drade_valid_time($end) && drade_time_lt($start, $end));
-
+// Day-granular availability: hall/outdoor close the whole day, workspace seats.
+$dayState    = ['state' => 'open', 'seats_total' => null, 'seats_left' => null];
 $overlapping = false;
 $blocked     = false;
 $state       = null;
-if ($hasSlot) {
-    $overlapping = drade_overlapping_booking((int) $venue['id'], $date, $start, $end) !== null;
-    $blocked     = drade_blocked_slot((int) $venue['id'], $date, $start, $end) !== null;
-    // Derive five-state label; 'requested' is soft and never blocks.
-    $state       = drade_slot_state((int) $venue['id'], $date, $start, $end);
+if ($date !== '') {
+    try {
+        $dayState = drade_venue_day_state((int) $venue['id'], $date);
+    } catch (Throwable $e) {
+        drade_log_error('pricing day_state failed: ' . $e->getMessage());
+    }
+    $state       = (string) ($dayState['state'] ?? 'open');
+    $overlapping = $state === 'booked' || $state === 'held';
+    $blocked     = $state === 'blocked';
 }
+
+// Any open day (or seats remaining for the workspace) can take the request.
+$available = $state === null || $state === 'open';
 
 drade_json([
     'ok'    => true,
@@ -129,9 +136,13 @@ drade_json([
         'price_kobo' => (int) ($venue['price_kobo'] ?? 0),
         'price_unit' => (string) ($venue['price_unit'] ?? 'flat'),
     ],
-    'available'     => $hasSlot ? (!$overlapping && !$blocked) : true,
-    // Requested enquiry stays available; held/booked/blocked do not.
-    'state'         => $state,
-    'blocked'       => $blocked ? [['date' => $date, 'start' => $start, 'end' => $end]] : [],
-    'overlapping'   => $overlapping,
+    'available' => $available,
+    // 'blocked' | 'booked' | 'held' | 'open' (null when no date is supplied).
+    'state'     => $state,
+    // Workspace seat figures; null for whole-day spaces.
+    'seats_total' => $dayState['seats_total'] ?? null,
+    'seats_left'  => $dayState['seats_left'] ?? null,
+    // Legacy fields kept for older callers: a busy day reports overlapping.
+    'blocked'     => $blocked ? [['date' => $date, 'start' => $start, 'end' => $end]] : [],
+    'overlapping' => $overlapping,
 ]);
