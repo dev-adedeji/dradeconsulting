@@ -48,7 +48,7 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
 <meta name="csrf-token" content="<?= drade_h($csrf) ?>" />
 <link rel="icon" type="image/jpeg" href="assets/images/drade-logo.jpeg" />
 <!-- Perf: cache-bust after booking UI refresh -->
-<link rel="stylesheet" href="assets/site.css?v=2" />
+<link rel="stylesheet" href="assets/site.css?v=3" />
 <!-- SEO: Service/Offer JSON-LD for the three bookable spaces -->
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Service","serviceType":"Event venue and workspace hire","name":"Space booking at Drade Consulting","url":"https://dradeconsulting.com.ng/reserve.php","areaServed":{"@type":"City","name":"Abuja"},"provider":{"@type":"ProfessionalService","name":"Drade Consulting","address":{"@type":"PostalAddress","streetAddress":"Plot 901 Olu Awotesu St, Utako","addressLocality":"Abuja","postalCode":"900108","addressRegion":"Federal Capital Territory","addressCountry":"NG"},"telephone":"+2347055555987","url":"https://dradeconsulting.com.ng/"},"hasOfferCatalog":{"@type":"OfferCatalog","name":"Spaces for booking","itemListElement":[{"@type":"Offer","itemOffered":{"@type":"Service","name":"Training & Conference Hall","serviceType":"Training and conference room hire"},"url":"https://dradeconsulting.com.ng/reserve.php?space=training"},{"@type":"Offer","itemOffered":{"@type":"Service","name":"Library & Shared Workspace","serviceType":"Coworking and study space hire"},"url":"https://dradeconsulting.com.ng/reserve.php?space=workspace"},{"@type":"Offer","itemOffered":{"@type":"Service","name":"Outdoor Event & Garden Space","serviceType":"Outdoor event space hire"},"url":"https://dradeconsulting.com.ng/reserve.php?space=outdoor"}]}}</script>
 </head>
@@ -180,7 +180,7 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
   <?php endif; ?>
 
   <div class="toast" id="siteToast" role="status" aria-live="polite" hidden></div>
-  <script defer src="assets/booking.js?v=2"></script>
-  <script defer src="assets/site.js?v=2"></script>
+  <script defer src="assets/booking.js?v=3"></script>
+  <script defer src="assets/site.js?v=3"></script>
 </body>
 </html>
