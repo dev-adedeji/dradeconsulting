@@ -841,3 +841,7 @@ html:not(.js) .modal,html:not(.js) .modal-card{animation:none!important}
 .dashboard-footnote{margin-top:28px}
 @media(max-width:900px){.kpis{gap:14px}}
 @media(max-width:600px){.kpi{padding:18px 18px 16px}}
+
+/* Fixed pricing: workspace seat counters on the availability calendar */
+.cal-seats{font-size:10px;font-weight:700;letter-spacing:.02em;color:var(--text-3)}
+.slots-seats{font-size:var(--fs-sm);font-weight:700;color:var(--text-2)}

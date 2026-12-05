@@ -408,7 +408,7 @@ require __DIR__ . '/partials/header.php';
 <?php endif; ?>
 
 <p class="dashboard-footnote">
-  Booking requests arrive with no charge. Confirm availability, set a price, then
+  Booking requests arrive with no charge. Confirm availability, then
   send the customer a payment link from the booking record.
 </p>
 

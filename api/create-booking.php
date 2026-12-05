@@ -3,9 +3,9 @@
  * Drade Consulting - POST api/create-booking.php
  *
  * Public booking REQUEST endpoint (enquiry-first; NO charge is taken here).
- * Validates input, checks for slot conflicts, inserts a status='new' booking,
- * and notifies staff + acknowledges the customer. Payment happens later, only
- * after staff confirm availability and set a price in Admin.
+ * Validates input, checks day availability, inserts a status='new' booking
+ * stamped with the venue's fixed price, and notifies staff + acknowledges the
+ * customer. Payment happens later, after staff confirm the booking.
  */
 
 declare(strict_types=1);
@@ -167,11 +167,32 @@ if (!$consentOk) {
 $purpose = drade_sanitize_text((string) ($input['purpose'] ?? ''), 120);
 $notes   = drade_sanitize_text((string) ($input['notes'] ?? ''), 2000);
 
-// ---- Conflict checks --------------------------------------------------------
-if (drade_overlapping_booking((int) $venue['id'], $date, $start, $end)) {
-    drade_json(['ok' => false, 'error' => 'That time is not available; please choose another.'], 409);
+// Price comes from the venue's fixed rate, not from staff per booking.
+$amountKobo = drade_venue_amount_kobo($venue, $guests);
+if ($amountKobo <= 0) {
+    drade_json(['ok' => false, 'error' => 'Pricing for this space is not set yet.'], 422);
 }
-if (drade_blocked_slot((int) $venue['id'], $date, $start, $end)) {
+
+// ---- Conflict checks --------------------------------------------------------
+$day = drade_venue_day_state((int) $venue['id'], $date);
+if ($day['state'] === 'blocked') {
+    drade_json(['ok' => false, 'error' => 'That date is not available; please choose another.'], 409);
+}
+if ($day['state'] === 'booked') {
+    drade_json(['ok' => false, 'error' => 'That date is not available; please choose another.'], 409);
+}
+// Seat-based capacity:
+if ($day['seats_total'] !== null) {
+    if ($guests > ($day['seats_left'] ?? 0)) {
+        drade_json(['ok' => false, 'error' => 'Only ' . max(0, (int) $day['seats_left']) . ' seat(s) left on that day.'], 409);
+    }
+} elseif ($venue['capacity'] !== null && $guests > (int) $venue['capacity']) {
+    // Defensive headcount limit for a non-seat venue.
+    drade_json(['ok' => false, 'error' => 'That exceeds the capacity for this space.'], 409);
+}
+// Whole-day blocks are covered above; only partial-day blocks checked here.
+$partialBlock = drade_blocked_slot((int) $venue['id'], $date, $start, $end);
+if ($partialBlock !== null && ($partialBlock['start_time'] !== null && $partialBlock['end_time'] !== null)) {
     drade_json(['ok' => false, 'error' => 'That time is not available; please choose another.'], 409);
 }
 
@@ -184,7 +205,7 @@ $sql = 'INSERT INTO bookings
         VALUES
         (:reference, :venue_id, :booking_date, :start_time, :end_time, :guests,
          :customer_name, :customer_email, :customer_phone, :purpose, :notes,
-         0, :currency, :status, :payment_token)';
+         :amount_kobo, :currency, :status, :payment_token)';
 
 $reference = '';
 $inserted  = false;
@@ -207,6 +228,7 @@ for ($attempt = 0; $attempt < 2; $attempt++) {
             ':customer_phone' => $phone !== '' ? $phone : null,
             ':purpose'        => $purpose !== '' ? $purpose : null,
             ':notes'          => $notes !== '' ? $notes : null,
+            ':amount_kobo'    => $amountKobo,
             ':currency'       => 'NGN',
             ':status'         => 'new',
             ':payment_token'  => $paymentToken,
@@ -263,7 +285,7 @@ try {
         'Time'      => $timeLabel,
         'Guests'    => (string) $guests,
     ];
-    $intro = 'Thank you for your booking request. We have received it and will confirm availability and pricing shortly.';
+    $intro = 'Thank you for your booking request. We have received it and will email you to confirm availability; the price is fixed.';
     $html  = drade_email_template('We received your request', $rows, $intro);
     $text  = drade_email_text('We received your request', $rows, $intro);
     drade_send_mail($email, 'We received your booking request', $text, null, $html);
