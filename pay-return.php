@@ -89,6 +89,23 @@ if ($reference !== '' && preg_match('/^[A-Za-z0-9._-]{4,80}$/', $reference)) {
                         && $currency === 'NGN'
                         && $amount === (int) $booking['amount_kobo']
                     ) {
+                        // Re-check the day excluding this booking; a second payment
+                        // for the same day must not auto-flip to paid.
+                        $conflict = drade_day_consuming_conflict(
+                            (int) $booking['venue_id'],
+                            (string) $booking['booking_date'],
+                            (int) $booking['guests'],
+                            $reference
+                        );
+                        if ($conflict !== []) {
+                            $detail = isset($conflict['error'])
+                                ? 'day-state check failed: ' . $conflict['error']
+                                : 'day conflict: ' . (string) ($conflict['reference'] ?? 'seats');
+                            drade_log_error('pay-return paid-flip blocked for ' . $reference . ' (' . $detail . ')');
+                            // Leave confirmed + hold intact; flag for manual action.
+                            drade_audit('payment_verified', 'booking', (int) $booking['id'], 'NOT flipped: ' . $detail);
+                            $showRetry = true;
+                        } else {
                         $upd = $pdo->prepare(
                             'UPDATE bookings
                              SET status = :status,
@@ -137,6 +154,7 @@ if ($reference !== '' && preg_match('/^[A-Za-z0-9._-]{4,80}$/', $reference)) {
                         }
 
                         $success = true;
+                        } // end conflict-free paid flip
                     } else {
                         $showRetry = true;
                     }

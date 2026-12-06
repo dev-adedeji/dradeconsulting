@@ -36,6 +36,8 @@ $adminHideTitle = isset($adminHideTitle) && $adminHideTitle === true;
 // Icons come only from drade_icon().
 $adminNav = [
     'bookings'     => ['label' => 'Bookings',     'href' => 'dashboard.php',          'icon' => 'bookings'],
+    // Admin-only create flow: booking + fixed price + discount, then confirm.
+    'create-booking' => ['label' => 'Create booking', 'href' => 'create-booking.php',   'icon' => 'bookings'],
     'availability' => ['label' => 'Availability', 'href' => 'availability.php',       'icon' => 'availability'],
     'settings'     => ['label' => 'Settings',     'href' => 'settings.php',           'icon' => 'settings'],
     'staff'        => ['label' => 'Staff',        'href' => 'settings.php?tab=staff', 'icon' => 'staff'],
@@ -45,7 +47,7 @@ $adminNav = [
 // Admin-only pages: hide their nav entries for staff accounts.
 $isAdmin = (($adminUser['role'] ?? 'staff') === 'admin');
 if (!$isAdmin) {
-    unset($adminNav['settings'], $adminNav['staff'], $adminNav['audit']);
+    unset($adminNav['settings'], $adminNav['staff'], $adminNav['audit'], $adminNav['create-booking']);
 }
 $adminActiveKey = array_key_exists($adminActive, $adminNav) ? $adminActive : '';
 

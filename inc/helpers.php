@@ -273,6 +273,63 @@ function drade_run_overlap_query(string $blocking, array $params, ?string $exclu
 }
 
 /**
+ * Find another consuming booking for a venue day, ignoring times, excluding $excludeRef.
+ *
+ * Used at payment verification to catch a second payment for the same day. A
+ * workspace booking is only a conflict when the other seats leave not enough
+ * for this many guests; whole-day venues conflict on any other booking. A query
+ * failure returns the error so callers can fail safe (not flip to paid).
+ *
+ * @return array<string,mixed> The conflicting booking, [] when none, or an array
+ *                             with an 'error' key if the query failed.
+ */
+function drade_day_consuming_conflict(int $venueId, string $date, int $guests, string $excludeRef): array
+{
+    try {
+        // Seat tally is the only workspace special case; hall/outdoor are whole-day.
+        $vStmt = drade_db()->prepare('SELECT `key`, `capacity` FROM `venues` WHERE `id` = :id LIMIT 1');
+        $vStmt->execute([':id' => $venueId]);
+        $vRow     = $vStmt->fetch();
+        $venueKey = ($vRow === false) ? '' : (string) ($vRow['key'] ?? '');
+        $capacity = ($vRow === false || $vRow['capacity'] === null) ? null : (int) $vRow['capacity'];
+        $seatBased = $venueKey === 'workspace';
+
+        // Same blocking rule as drade_venue_day_state: paid, or confirmed with live hold.
+        $blocking = " AND ( `status` = 'paid' "
+            . "OR (`status` = 'confirmed' AND (`hold_expires_at` IS NULL OR `hold_expires_at` > NOW())) )";
+
+        if ($seatBased) {
+            $sql = 'SELECT SUM(`guests`) AS `other_guests` FROM `bookings`'
+                . ' WHERE `venue_id` = :vid AND `booking_date` = :d' . $blocking
+                . ' AND `reference` <> :ref';
+            $stmt = drade_db()->prepare($sql);
+            $stmt->execute([':vid' => $venueId, ':d' => $date, ':ref' => $excludeRef]);
+            $other = (int) $stmt->fetchColumn();
+
+            $seats = ($capacity !== null && $capacity > 0) ? $capacity : 20;
+            if ($other + max(0, $guests) > $seats) {
+                return ['reference' => 'seat-conflict', 'other_guests' => $other, 'seats_total' => $seats];
+            }
+            return [];
+        }
+
+        // Whole-day exclusive: any other paid/held booking takes the whole day.
+        $sql = 'SELECT `id`, `reference`, `status` FROM `bookings`'
+            . ' WHERE `venue_id` = :vid AND `booking_date` = :d' . $blocking
+            . ' AND `reference` <> :ref LIMIT 1';
+        $stmt = drade_db()->prepare($sql);
+        $stmt->execute([':vid' => $venueId, ':d' => $date, ':ref' => $excludeRef]);
+        $row = $stmt->fetch();
+
+        return $row === false ? [] : $row;
+    } catch (Throwable $e) {
+        // Fail safe: callers must treat a query error as "cannot verify yet".
+        drade_log_error('day_consuming_conflict query failed: ' . $e->getMessage());
+        return ['error' => $e->getMessage()];
+    }
+}
+
+/**
  * Derive the slot state: 'blocked'|'booked'|'held'|'requested'|'available'.
  *
  * Precedence (spec §1.1): blocked > booked > held > requested > available.

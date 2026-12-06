@@ -164,6 +164,64 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['flash_success'] = 'Booking marked as refunded.';
                 break;
 
+            case 'discount':
+                // Discounting is admin-only; staff role cannot price a booking.
+                drade_require_admin_role('admin');
+                // Only an unpaid request still in the queue can be re-priced.
+                if (!in_array((string) ($current['status'] ?? ''), ['new', 'reviewing'], true)) {
+                    $_SESSION['flash_error'] = 'A discount can only be applied to a new or reviewing booking.';
+                    break;
+                }
+                // Base price is always the venue fixed price, never typed by staff.
+                $venueRow = ['key' => (string) ($current['venue_key'] ?? ''), 'id' => (int) $current['venue_id'], 'price_kobo' => (int) ($current['price_kobo'] ?? 0), 'capacity' => $current['capacity']];
+                $baseKobo = (int) drade_venue_amount_kobo($venueRow, (int) ($current['guests'] ?? 0));
+                if ($baseKobo <= 0) {
+                    $_SESSION['flash_error'] = 'Pricing for this space is not set yet.';
+                    break;
+                }
+                $dType   = isset($_POST['discount_type']) && is_string($_POST['discount_type']) ? strtolower(trim($_POST['discount_type'])) : 'none';
+                $dValue  = isset($_POST['discount_value']) && is_string($_POST['discount_value']) ? trim($_POST['discount_value']) : '';
+                $dReason = isset($_POST['discount_reason']) && is_string($_POST['discount_reason']) ? drade_sanitize_text($_POST['discount_reason'], 160) : '';
+                // Percent capped 0-100; fixed naira capped at the base; net never < 0.
+                $discountKobo = 0;
+                if ($dType === 'percent' && is_numeric($dValue)) {
+                    $pct = (float) $dValue;
+                    if ($pct < 0 || $pct > 100) {
+                        $_SESSION['flash_error'] = 'Enter a discount between 0 and 100%.';
+                        break;
+                    }
+                    $discountKobo = (int) round($baseKobo * $pct / 100);
+                } elseif ($dType === 'fixed' && is_numeric($dValue)) {
+                    if ((float) $dValue < 0) {
+                        $_SESSION['flash_error'] = 'Enter a discount of zero or more naira.';
+                        break;
+                    }
+                    $discountKobo = min((int) round((float) $dValue * 100), $baseKobo);
+                } elseif ($dType !== 'none') {
+                    $_SESSION['flash_error'] = 'Choose a valid discount type and value.';
+                    break;
+                }
+                if ($discountKobo > 0 && $dReason === '') {
+                    $_SESSION['flash_error'] = 'Please give a reason for the discount.';
+                    break;
+                }
+                $netKobo = max(0, $baseKobo - $discountKobo);
+                // Status is not changed here; only the amount and discount columns.
+                $stmt = $pdo->prepare(
+                    'UPDATE `bookings` SET `amount_kobo` = :amount, `discount_kobo` = :disc, `discount_reason` = :reason WHERE `id` = :id'
+                );
+                $stmt->execute([
+                    ':amount' => $netKobo,
+                    ':disc'   => $discountKobo,
+                    ':reason' => $discountKobo > 0 && $dReason !== '' ? $dReason : null,
+                    ':id'     => $id,
+                ]);
+                $discDetail = 'discount=' . drade_money_display($discountKobo) . ' ' . $dReason;
+                drade_audit('discount_applied', 'booking', $id, $discDetail);
+                drade_log_activity($id, $staffId, 'discount_applied', drade_money_display($netKobo));
+                $_SESSION['flash_success'] = 'Discount applied. Amount is now ' . drade_money_display($netKobo) . '.';
+                break;
+
             case 'staff_note':
                 $note = isset($_POST['staff_note']) && is_string($_POST['staff_note'])
                     ? drade_sanitize_text($_POST['staff_note'], 2000)
@@ -380,6 +438,19 @@ require __DIR__ . '/partials/header.php';
 // Presentation-only helpers for the workspace layout below (no data changes).
 $amountKobo     = (int) ($booking['amount_kobo'] ?? 0);
 $priceSet       = $amountKobo > 0;
+$discountKobo   = (int) ($booking['discount_kobo'] ?? 0);
+$discountReason = (string) ($booking['discount_reason'] ?? '');
+// Fixed base price for this space, used to show "was" and the discount card.
+$baseKobo = 0;
+if (function_exists('drade_venue_amount_kobo')) {
+    $baseKobo = (int) drade_venue_amount_kobo(
+        ['key' => (string) ($booking['venue_key'] ?? ''), 'id' => (int) ($booking['venue_id'] ?? 0), 'price_kobo' => (int) ($booking['price_kobo'] ?? 0), 'capacity' => $booking['capacity'] ?? null],
+        (int) ($booking['guests'] ?? 0)
+    );
+}
+$canDiscount    = in_array($status, ['new', 'reviewing'], true) && $baseKobo > 0;
+// Admin-only discount UI; mirrors the header's role flag from the session.
+$isAdmin = ((string) (drade_admin_user()['role'] ?? 'staff')) === 'admin';
 $bookingPrimary = null; // which action the rail emphasises for this status
 if ($status === 'new' || $status === 'reviewing') {
     $bookingPrimary = 'confirm';
@@ -519,6 +590,11 @@ $shareLink = $flashLink !== '' ? $flashLink : $payLink;
           <div><b>Gateway</b><?= $disp((string) ($booking['gateway'] ?? '')) ?></div>
           <div><b>Gateway ref</b><?= $disp((string) ($booking['gateway_ref'] ?? '')) ?></div>
           <div><b>Payment verified</b><?= $disp((string) ($booking['payment_verified_at'] ?? '')) ?></div>
+          <!-- Fixed price and any discount applied for the payment link. -->
+          <div><b>Fixed price</b><?= $baseKobo > 0 ? drade_h(drade_money_display($baseKobo, $currency)) : '<span class="is-empty">&mdash;</span>' ?></div>
+          <?php if ($discountKobo > 0): ?>
+          <div><b>Discount</b>&minus;<?= drade_h(drade_money_display($discountKobo, $currency)) ?><?= $discountReason !== '' ? ' (' . drade_h($discountReason) . ')' : '' ?></div>
+          <?php endif; ?>
         </div>
       </div>
     </section>
@@ -594,6 +670,39 @@ $shareLink = $flashLink !== '' ? $flashLink : $payLink;
           </div>
           <button class="btn btn-outline" type="submit">Generate payment link</button>
         </form>
+      <?php endif; ?>
+
+      <?php if ($canDiscount): ?>
+        <!-- Discount is the only pricing input; the fixed price below cannot change. -->
+        <section class="record-detail booking-discount-card">
+          <h4 class="booking-card-title">Apply discount</h4>
+          <p class="smallprint">Fixed price for this space: <strong><?= drade_h(drade_money_display($baseKobo, $currency)) ?></strong>. Admin only.</p>
+          <?php if ($discountKobo > 0): ?>
+            <p class="smallprint">Current discount: &minus;<?= drade_h(drade_money_display($discountKobo, $currency)) ?><?= $discountReason !== '' ? ' (' . drade_h($discountReason) . ')' : '' ?></p>
+          <?php endif; ?>
+          <?php if ($isAdmin): ?>
+            <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>" class="record-simple-form">
+              <?= drade_csrf_field() ?>
+              <input type="hidden" name="action" value="discount">
+              <label>Discount type
+                <select name="discount_type">
+                  <option value="none">No discount (full price)</option>
+                  <option value="percent">Percent off</option>
+                  <option value="fixed">Fixed amount off (NGN)</option>
+                </select>
+              </label>
+              <label>Discount value
+                <input type="text" name="discount_value" inputmode="decimal" maxlength="12" placeholder="e.g. 10 or 5000">
+              </label>
+              <label>Reason
+                <input type="text" name="discount_reason" maxlength="160">
+              </label>
+              <button class="btn btn-outline" type="submit">Apply discount</button>
+            </form>
+          <?php else: ?>
+            <p class="smallprint">Applying a discount is admin-only.</p>
+          <?php endif; ?>
+        </section>
       <?php endif; ?>
 
       <!-- Destructive actions sit apart, quieter, each behind a JS confirm. -->
