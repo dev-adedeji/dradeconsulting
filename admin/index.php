@@ -96,7 +96,11 @@ $csrfField = drade_csrf_field();
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title><?= $adminExists ? 'Admin login' : 'Admin setup' ?> &middot; Drade Consulting</title>
-<!-- Perf: cache-bust admin.css --><link rel="stylesheet" href="../assets/admin.css?v=7">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Login card uses the same Sora headings + Manrope body as the admin shell -->
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<!-- Perf: cache-bust admin.css (v3 Warm Modern reskin) --><link rel="stylesheet" href="../assets/admin.css?v=9">
 </head>
 <body>
 <header class="admin-header">

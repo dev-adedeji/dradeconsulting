@@ -125,11 +125,11 @@ try {
 <title><?= drade_h($adminTitle) ?> &middot; Drade Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<!-- Weights actually used: DM Sans 400-800 body/UI, Manrope 600-800 numerals/titles -->
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+<!-- Weights actually used: Sora 500-800 headings/numerals, Manrope 400-800 body/UI -->
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <!-- JS flag must land before CSS: modals stay inline (usable) without JS -->
 <script>document.documentElement.classList.add('js');</script>
-<!-- Perf: cache-bust admin.css (v2 tokens + app shell) --><link rel="stylesheet" href="../assets/admin.css?v=8">
+<!-- Perf: cache-bust admin.css (v3 Warm Modern reskin) --><link rel="stylesheet" href="../assets/admin.css?v=9">
 </head>
 <body>
 <a class="skip-link" href="#admin-main">Skip to content</a>
