@@ -252,17 +252,19 @@ h2 em{font-style:italic;color:var(--gold-dark)}
 .visit-map span{position:absolute;bottom:0;left:0;right:0;background:rgba(32,36,42,.88);color:#f2e5c8;font-size:10px;padding:9px 12px;text-align:center}
 
 /* ---------- footer ---------- */
-.footer{background:var(--charcoal);color:#e2dccb}
+.footer{background:var(--charcoal);color:#e2dccb;border-top:3px solid var(--gold)}
 .footer-main{display:grid;grid-template-columns:1.4fr 1fr 1fr 1.2fr;gap:40px;padding:64px 0 40px}
 .footer-brand img{height:96px;width:auto}
 .footer-brand p{margin-top:16px;color:#ddd5c5;max-width:24rem}
+.footer-cta{margin-top:20px}
 .footer-group h3{font-size:.95rem;letter-spacing:.08em;color:#fff;text-transform:uppercase;margin-bottom:16px}
 .footer-group a{display:block;padding:5px 0;color:#ddd5c5;font-size:.95rem}
 .footer-group a:hover{color:var(--gold-soft)}
 .footer-group address{font-style:normal;color:#ddd5c5;font-size:.95rem;line-height:1.7}
+.footer-hours{margin:14px 0 0;color:#ddd5c5;font-size:.95rem}
 .footer-bottom{border-top:1px solid rgba(255,255,255,.16);padding:20px 0;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:.86rem;color:#c9c4b4}
 .footer-bottom a{color:var(--gold-soft);font-weight:700}
-.footer-admin{opacity:.48}
+.footer-utility{display:flex;gap:24px}
 
 /* ---------- dialogs ---------- */
 dialog{border:0;padding:0;color:inherit;max-width:none;background:transparent}
