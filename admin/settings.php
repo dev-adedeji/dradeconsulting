@@ -189,21 +189,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $minNotice = $postInt('booking_rules_min_notice_hours', 0, 8760);
             $maxAdv    = $postInt('booking_rules_max_advance_days', 1, 3650);
             $minHours  = $postInt('booking_rules_min_hours', 1, 720);
-            $reqDep    = $postFlag('booking_rules_require_deposit');
-            $depPct    = $postInt('booking_rules_deposit_pct', 0, 100);
             $rulesText = $postString('booking_rules_text', 5000);
-
-            if ($reqDep === '1' && $depPct < 1) {
-                $errors[] = 'Deposit percentage must be at least 1 when a deposit is required.';
-            }
 
             if ($errors === []) {
                 $saveSettings($pdo, [
                     'booking_rules_min_notice_hours' => (string) $minNotice,
                     'booking_rules_max_advance_days' => (string) $maxAdv,
                     'booking_rules_min_hours'        => (string) $minHours,
-                    'booking_rules_require_deposit'  => $reqDep,
-                    'booking_rules_deposit_pct'      => (string) $depPct,
                     'booking_rules_text'             => $rulesText,
                 ]);
                 drade_audit('settings_save', 'settings', null, 'booking_rules_*'); // keys only, no values
@@ -792,13 +784,6 @@ require __DIR__ . '/partials/header.php';
           <p class="help">How far into the future the calendar opens.</p>
           <label>Minimum duration (hours)
             <input type="number" name="booking_rules_min_hours" min="1" step="1" inputmode="numeric" value="<?= (int) $setting($current, 'booking_rules_min_hours', '1') ?>">
-          </label>
-          <label class="checkbox-row">
-            <input type="checkbox" name="booking_rules_require_deposit" value="1"<?= $setting($current, 'booking_rules_require_deposit', '0') === '1' ? ' checked' : '' ?>>
-            <span>Require a deposit before confirming</span>
-          </label>
-          <label>Deposit amount (%)
-            <input type="number" name="booking_rules_deposit_pct" min="0" max="100" step="1" inputmode="numeric" value="<?= (int) $setting($current, 'booking_rules_deposit_pct', '50') ?>">
           </label>
           <label>Customer-facing rules text
             <textarea name="booking_rules_text" rows="5" maxlength="5000"><?= drade_h($setting($current, 'booking_rules_text', '')) ?></textarea>

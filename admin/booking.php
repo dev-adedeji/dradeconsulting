@@ -86,7 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 if ($confirmAmount <= 0) {
                     // Never confirm at zero: the space needs a fixed price first.
-                    $_SESSION['flash_error'] = 'Set a price for this space first';
+                    $_SESSION['flash_error'] = 'Pricing for this space is not set.';
                     break;
                 }
                 // Hold window in hours from setting; clamped to at least one hour.

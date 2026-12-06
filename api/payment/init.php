@@ -63,7 +63,7 @@ if ((string) $booking['status'] !== 'confirmed') {
 }
 
 if ((int) $booking['amount_kobo'] <= 0) {
-    drade_json(['ok' => false, 'error' => 'Set a price first.'], 422);
+    drade_json(['ok' => false, 'error' => 'Pricing for this space is not set.'], 422);
 }
 
 // ---- Create Paystack transaction -------------------------------------------
