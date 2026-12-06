@@ -109,6 +109,14 @@ if ($reference !== '' && preg_match('/^[A-Za-z0-9._-]{4,80}$/', $reference)) {
                         // Mirror the webhook: payment resolves the hold; record audit.
                         drade_audit('payment_verified', 'booking', (int) $booking['id'], $reference);
 
+                        // Mirror webhook activity + admin notice; must not break page.
+                        try {
+                            drade_log_activity((int) $booking['id'], null, 'paid', $amountLabel . ' - ' . $reference);
+                            drade_notify('booking_paid', 'Payment received', $reference, (int) $booking['id']);
+                        } catch (Throwable $e) {
+                            drade_log_error('pay-return activity/notify failed: ' . $e->getMessage());
+                        }
+
                         try {
                             $to = (string) ($booking['customer_email'] ?? '');
                             if ($to !== '') {

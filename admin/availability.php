@@ -94,6 +94,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':created_by' => (string) ($admin['email'] ?? ''),
                 ]);
                 $_SESSION['flash_success'] = 'Availability block added.';
+                // Audit the new block; fail-safe so adding never breaks.
+                drade_audit(
+                    'block_add',
+                    'availability_block',
+                    (int) $pdo->lastInsertId(),
+                    (string) $venueId . ' ' . $date . ($hasStart ? ' ' . $start . '-' . $end : ' whole day')
+                );
                 // v2: return to the day view the editor was working on.
                 $redirectTarget = 'availability.php?venue=' . $venueId . '&day=' . $date;
             }
@@ -102,8 +109,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             drade_require_admin_role('admin');
             $blockId = isset($_POST['block_id']) ? (int) $_POST['block_id'] : 0;
             if ($blockId > 0) {
+                // Read the block first so the audit row records what was removed.
+                $lookup = $pdo->prepare(
+                    'SELECT `block_date`, `start_time`, `end_time`'
+                    . ' FROM `availability_blocks` WHERE `id` = :id'
+                );
+                $lookup->execute([':id' => $blockId]);
+                $removed = $lookup->fetch() ?: null;
+
                 $stmt = $pdo->prepare('DELETE FROM `availability_blocks` WHERE `id` = :id');
                 $stmt->execute([':id' => $blockId]);
+                if ($removed !== null) {
+                    $rDate  = (string) ($removed['block_date'] ?? '');
+                    $rStart = (string) ($removed['start_time'] ?? '');
+                    $rEnd   = (string) ($removed['end_time'] ?? '');
+                    // Audit the removal; fail-safe so deleting still succeeds.
+                    drade_audit(
+                        'block_delete',
+                        'availability_block',
+                        $blockId,
+                        $rDate . ($rStart === '' || $rEnd === '' ? ' whole day' : ' ' . substr($rStart, 0, 5) . '-' . substr($rEnd, 0, 5))
+                    );
+                }
                 $_SESSION['flash_success'] = 'Availability block removed.';
             } else {
                 $_SESSION['flash_error'] = 'Invalid block.';
