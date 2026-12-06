@@ -3,7 +3,7 @@
  * Drade Consulting - admin single booking record.
  *
  * Shows full booking details and exposes the state-changing staff actions
- * (confirm/decline/cancel/refund, staff note, generate payment link,
+ * (cancel/refund, discount, staff note, generate payment link,
  * WhatsApp message). All actions POST with CSRF then redirect back (PRG) with a
  * flash notice. Pricing is fixed per venue; confirm stamps the amount. Payment
  * links are created through the frozen Paystack adapter.
@@ -105,23 +105,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 drade_log_activity($id, $staffId, 'status_confirmed');
                 drade_audit('booking_status', 'booking', $id, 'confirmed');
                 $_SESSION['flash_success'] = 'Booking marked as confirmed.';
-                break;
-
-            case 'decline':
-                // Paid bookings cannot be declined; use refund instead.
-                if ((string) ($current['status'] ?? '') === 'paid') {
-                    $_SESSION['flash_error'] = 'A paid booking cannot be declined. Use refund instead.';
-                    break;
-                }
-                // Releasing the hold clears hold_expires_at with the status change.
-                $stmt = $pdo->prepare(
-                    'UPDATE `bookings` SET `status` = :s, `hold_expires_at` = NULL WHERE `id` = :id'
-                );
-                $stmt->execute([':s' => 'declined', ':id' => $id]);
-                // Audit-log the state change (fail-safe; never blocks the action).
-                drade_log_activity($id, $staffId, 'status_declined');
-                drade_audit('booking_status', 'booking', $id, 'declined');
-                $_SESSION['flash_success'] = 'Booking marked as declined.';
                 break;
 
             case 'cancel':
@@ -708,21 +691,17 @@ $shareLink = $flashLink !== '' ? $flashLink : $payLink;
       <!-- Destructive actions sit apart, quieter, each behind a JS confirm. -->
       <div class="booking-danger">
         <h4 class="booking-danger-title">Destructive</h4>
-        <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>" data-confirm="Decline this booking request?">
-          <?= drade_csrf_field() ?>
-          <input type="hidden" name="action" value="decline">
-          <button class="btn btn-quiet" type="submit">Decline</button>
-        </form>
         <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>" data-confirm="Mark this booking as cancelled?">
           <?= drade_csrf_field() ?>
           <input type="hidden" name="action" value="cancel">
           <button class="btn btn-quiet" type="submit">Mark cancelled</button>
         </form>
-        <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>" data-confirm="Mark this booking as refunded?">
+        <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>" data-confirm="Mark this booking as refunded? Refund the money in Paystack first.">
           <?= drade_csrf_field() ?>
           <input type="hidden" name="action" value="refund">
-          <button class="btn btn-quiet" type="submit">Mark refunded</button>
+          <button class="btn btn-quiet" type="submit">Mark refunded (refund first in Paystack)</button>
         </form>
+        <p class="booking-danger-note">Refunding records the refund here; the money is returned separately in your Paystack dashboard.</p>
       </div>
     </section>
 

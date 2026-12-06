@@ -99,6 +99,7 @@ a.record:hover{border-color:#6b5a37;transform:translateY(-2px);box-shadow:0 16px
 .booking-danger form{display:block;margin:0}
 .booking-danger-title{margin:0;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.16em;color:#8f918c}
 .booking-danger .btn{min-height:40px;padding:9px 14px;font-weight:700}
+.booking-danger-note{margin:4px 0 0;font-size:12px;line-height:1.5;color:#8f918c}
 .btn-quiet{border:1px solid #4a4a44;background:transparent;color:#b9b9b3;box-shadow:none}
 .btn-quiet:hover{color:#e59e9e;border-color:#a85c5c;transform:none;filter:none}
 .booking-notecard .visitor-message{margin:0 0 14px}
