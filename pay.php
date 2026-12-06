@@ -38,6 +38,7 @@ $amountLabel = '';
 $dateTime   = '';
 $state      = 'missing'; // missing | invalid | notfound | paid | awaiting | ready | error
 $errorMsg   = '';
+$holdLapsed = false;
 
 if ($reference === '' || !preg_match('/^[A-Za-z0-9._-]{4,80}$/', $reference)
     || $token === '' || !preg_match('/^[A-Fa-f0-9]{16,64}$/', $token)) {
@@ -65,6 +66,12 @@ if ($reference === '' || !preg_match('/^[A-Za-z0-9._-]{4,80}$/', $reference)
 
             if ($status === 'paid') {
                 $state = 'paid';
+            } elseif ($status === 'confirmed'
+                && $booking['hold_expires_at'] !== null
+                && strtotime((string) $booking['hold_expires_at']) < time()) {
+                // Hold lapsed: never take money on an expired link.
+                $holdLapsed = true;
+                $state = 'awaiting';
             } elseif ($status === 'confirmed' && (int) $booking['amount_kobo'] > 0) {
                 // Re-initialise a fresh checkout server-side and redirect.
                 $init = drade_paystack_init($booking);
@@ -119,6 +126,7 @@ if ($state === 'paid')     { $heading = 'Already paid'; }
 if ($state === 'notfound') { $heading = 'Booking not found'; }
 if ($state === 'invalid')  { $heading = 'Invalid link'; }
 if ($state === 'error')    { $heading = 'Payment unavailable'; }
+if ($holdLapsed)           { $heading = 'Payment link expired'; }
 
 // Presentation only: status chip + friendlier date label for the summary card.
 $chipClass = 'neutral';
@@ -167,6 +175,8 @@ if ($booking) {
 
       <?php if ($state === 'paid'): ?>
         <p style="color:#b9bab9;line-height:1.85;margin:0;">This booking has already been paid. Thank you.</p>
+      <?php elseif ($state === 'awaiting' && $holdLapsed): ?>
+        <p style="color:#b9bab9;line-height:1.85;margin:0;">This payment link has expired. Please contact Drade to reissue it.</p>
       <?php elseif ($state === 'awaiting'): ?>
         <p style="color:#b9bab9;line-height:1.85;margin:0;">Your booking is awaiting confirmation. Our team will contact you with availability and pricing. You will be able to pay once it is confirmed.</p>
       <?php elseif ($state === 'notfound'): ?>

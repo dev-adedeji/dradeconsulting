@@ -29,6 +29,7 @@ $auditActions = [
     'settings_save', 'rate_add', 'rate_delete', 'space_update',
     'block_add', 'block_delete', 'booking_status', 'refund',
     'payment_link_generated', 'payment_verified', 'hold_expired',
+    'audit_export',
 ];
 
 // ---- Read + validate filters (GET only) -------------------------------------
@@ -191,6 +192,12 @@ require __DIR__ . '/partials/header.php';
   </label>
   <button class="btn" type="submit">Apply</button>
   <a class="btn btn-outline" href="audit.php">Reset</a>
+  <!-- CSV export link carries the current filters; GET because it downloads. -->
+  <?php
+    $exportQuery = $buildQuery(['page' => '']);
+    $exportHref  = 'export-audit.php' . $exportQuery;
+  ?>
+  <a class="btn btn-outline" href="<?= drade_h($exportHref) ?>">Export CSV</a>
 </form>
 
 <?php if ($rows === []): ?>

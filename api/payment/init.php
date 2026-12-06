@@ -6,7 +6,7 @@
  * The admin booking screen calls this once availability is confirmed and a
  * price has been set. Returns the Paystack authorization_url for redirect.
  *
- * Requires an authenticated admin session (drade_require_admin()).
+ * Requires an authenticated admin session (drade_require_admin_role('admin')).
  */
 
 declare(strict_types=1);
@@ -19,7 +19,8 @@ require_once __DIR__ . '/../../inc/paystack.php';
 require_once __DIR__ . '/../../inc/db.php';
 
 drade_require_method('POST');
-drade_require_admin();
+// Admin role only; file is currently unused but kept gated.
+drade_require_admin_role('admin');
 
 // ---- CSRF -------------------------------------------------------------------
 // Accept JSON body or classic form POST. drade_read_json_input() returns [] for
@@ -62,7 +63,7 @@ if ((string) $booking['status'] !== 'confirmed') {
 }
 
 if ((int) $booking['amount_kobo'] <= 0) {
-    drade_json(['ok' => false, 'error' => 'Set a price first.'], 422);
+    drade_json(['ok' => false, 'error' => 'Pricing for this space is not set.'], 422);
 }
 
 // ---- Create Paystack transaction -------------------------------------------

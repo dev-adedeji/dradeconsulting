@@ -36,12 +36,19 @@ $adminHideTitle = isset($adminHideTitle) && $adminHideTitle === true;
 // Icons come only from drade_icon().
 $adminNav = [
     'bookings'     => ['label' => 'Bookings',     'href' => 'dashboard.php',          'icon' => 'bookings'],
+    // Admin-only create flow: booking + fixed price + discount, then confirm.
+    'create-booking' => ['label' => 'Create booking', 'href' => 'create-booking.php',   'icon' => 'bookings'],
     'availability' => ['label' => 'Availability', 'href' => 'availability.php',       'icon' => 'availability'],
     'settings'     => ['label' => 'Settings',     'href' => 'settings.php',           'icon' => 'settings'],
     'staff'        => ['label' => 'Staff',        'href' => 'settings.php?tab=staff', 'icon' => 'staff'],
     // Audit is admin-only; the page itself enforces the role gate.
     'audit'        => ['label' => 'Audit',        'href' => 'audit.php',              'icon' => 'shield'],
 ];
+// Admin-only pages: hide their nav entries for staff accounts.
+$isAdmin = (($adminUser['role'] ?? 'staff') === 'admin');
+if (!$isAdmin) {
+    unset($adminNav['settings'], $adminNav['staff'], $adminNav['audit'], $adminNav['create-booking']);
+}
 $adminActiveKey = array_key_exists($adminActive, $adminNav) ? $adminActive : '';
 
 // --- Current user presentation: session name -> email local-part -> generic.
@@ -118,11 +125,11 @@ try {
 <title><?= drade_h($adminTitle) ?> &middot; Drade Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<!-- Weights actually used: DM Sans 400-800 body/UI, Manrope 600-800 numerals/titles -->
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+<!-- Weights actually used: Sora 500-800 headings/numerals, Manrope 400-800 body/UI -->
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <!-- JS flag must land before CSS: modals stay inline (usable) without JS -->
 <script>document.documentElement.classList.add('js');</script>
-<!-- Perf: cache-bust admin.css (v2 tokens + app shell) --><link rel="stylesheet" href="../assets/admin.css?v=7">
+<!-- Perf: cache-bust admin.css (v3 Warm Modern reskin) --><link rel="stylesheet" href="../assets/admin.css?v=9">
 </head>
 <body>
 <a class="skip-link" href="#admin-main">Skip to content</a>
@@ -210,7 +217,9 @@ try {
               <span><?= drade_h((string) ($adminUser['email'] ?? '')) ?></span>
             </p>
             <div class="menu-sep" role="presentation"></div>
+            <?php if ($isAdmin): ?>
             <a class="menu-link" href="settings.php">Settings</a>
+            <?php endif; ?>
             <a class="menu-link" href="logout.php">Log out</a>
           </div>
         </div>

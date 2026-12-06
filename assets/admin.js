@@ -5,7 +5,7 @@
  * with data-* hooks, no frameworks. Contract:
  *
  *   data-confirm="Question?"   on <form> - confirm() before submitting
- *                              (decline / cancel / refund / remove actions).
+ *                              (cancel / refund / remove actions).
  *   data-copy="#selector"      on <button> - copy the target field's value;
  *                              shows a toast on success/failure.
  *   data-filter-form           on <form> - marks a filter form.
@@ -145,7 +145,7 @@
   }
 
   /* ------------------------------------------------------------------ *
-   * Confirm dialogs (decline / cancel / refund / remove)
+   * Confirm dialogs (cancel / refund / remove)
    * ------------------------------------------------------------------ */
 
   doc.addEventListener('submit', function (e) {
