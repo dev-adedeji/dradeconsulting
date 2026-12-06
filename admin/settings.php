@@ -23,7 +23,8 @@ require_once __DIR__ . '/../inc/auth.php';
 require_once __DIR__ . '/../inc/helpers.php';
 require_once __DIR__ . '/../inc/db.php';
 
-drade_require_admin();
+// This page is admin-only now; staff get the branded 403.
+drade_require_admin_role('admin');
 $pdo = drade_db();
 
 // --- Input helpers (bad input must never reach the DB/UI unchecked). ----------

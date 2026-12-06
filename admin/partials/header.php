@@ -42,6 +42,11 @@ $adminNav = [
     // Audit is admin-only; the page itself enforces the role gate.
     'audit'        => ['label' => 'Audit',        'href' => 'audit.php',              'icon' => 'shield'],
 ];
+// Admin-only pages: hide their nav entries for staff accounts.
+$isAdmin = (($adminUser['role'] ?? 'staff') === 'admin');
+if (!$isAdmin) {
+    unset($adminNav['settings'], $adminNav['staff'], $adminNav['audit']);
+}
 $adminActiveKey = array_key_exists($adminActive, $adminNav) ? $adminActive : '';
 
 // --- Current user presentation: session name -> email local-part -> generic.
@@ -210,7 +215,9 @@ try {
               <span><?= drade_h((string) ($adminUser['email'] ?? '')) ?></span>
             </p>
             <div class="menu-sep" role="presentation"></div>
+            <?php if ($isAdmin): ?>
             <a class="menu-link" href="settings.php">Settings</a>
+            <?php endif; ?>
             <a class="menu-link" href="logout.php">Log out</a>
           </div>
         </div>

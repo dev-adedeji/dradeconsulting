@@ -98,6 +98,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $redirectTarget = 'availability.php?venue=' . $venueId . '&day=' . $date;
             }
         } elseif ($action === 'delete') {
+            // Removing blocks is admin-only; adding stays open to staff.
+            drade_require_admin_role('admin');
             $blockId = isset($_POST['block_id']) ? (int) $_POST['block_id'] : 0;
             if ($blockId > 0) {
                 $stmt = $pdo->prepare('DELETE FROM `availability_blocks` WHERE `id` = :id');
