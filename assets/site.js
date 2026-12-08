@@ -86,7 +86,7 @@
     }
     renderPrice();
   }
-  function selectVenue(key) {
+  function selectVenue(key, selection) {
     if (!venues[key]) return;
     state.venue = key;
     $('#bookingSpace').value = key;
@@ -96,15 +96,20 @@
     const placeholder = document.createElement('option'); placeholder.value = ''; placeholder.textContent = 'Select purpose'; purpose.append(placeholder);
     venues[key].purposes.forEach(label => { const opt = document.createElement('option'); opt.value = label; opt.textContent = label; purpose.append(opt); });
     const guestInput = $('[name="guests"]', bookingForm);
-    if (key === 'workspace') guestInput.value = '1';
+    if (selection) {
+      $('#bookingDate').value = selection.date;
+      guestInput.value = selection.guests;
+    } else if (key === 'workspace') {
+      guestInput.value = '1';
+    }
     $('#bookingTitle').innerHTML = key === 'workspace' ? 'A better place<br/><em>to focus.</em>' : key === 'outdoor' ? 'Make the moment<br/><em>memorable.</em>' : 'Your next great<br/><em>experience starts here.</em>';
     $('#bookingFeedback').textContent = '';
     loadPrice(); // Refresh the price line for the newly selected space.
   }
-  function openBooking(key, trigger) {
+  function openBooking(key, trigger, selection) {
     previousFocus = trigger || document.activeElement;
-    selectVenue(key);
     $('#bookingDate').min = todayString();
+    selectVenue(key, selection);
     if (!bindingDialogOpen()) bookingDialog.showModal();
     window.setTimeout(() => $('#bookingDate').focus(), 30);
   }
@@ -119,6 +124,19 @@
     if (guestsField) guestsField.addEventListener('input', renderPrice);
   }
   if (bookingDialog) {
+    const heroBooking = $('#heroBooking');
+    if (heroBooking) {
+      const date = $('#heroDate', heroBooking);
+      const guests = $('#heroGuests', heroBooking);
+      date.min = todayString();
+      heroBooking.addEventListener('submit', event => {
+        event.preventDefault();
+        openBooking($('#heroSpace', heroBooking).value, event.submitter, {
+          date: date.value,
+          guests: guests.value || '1'
+        });
+      });
+    }
     $$('[data-book]').forEach(btn => btn.addEventListener('click', () => { closeMenu(); openBooking(btn.dataset.book, btn); }));
     $$('.space-option').forEach(btn => btn.addEventListener('click', () => selectVenue(btn.dataset.option)));
     $$('[data-close-booking]').forEach(el => el.addEventListener('click', closeBooking));
@@ -149,7 +167,7 @@
   if (menuButton && menu) {
     menuButton.addEventListener('click',()=>{const opening=menu.hidden;menu.hidden=!opening;menuButton.setAttribute('aria-expanded',String(opening));});
     $$('#mobile-menu a').forEach(a=>a.addEventListener('click',closeMenu));
-    window.addEventListener('resize',()=>{if(window.innerWidth>900) closeMenu();});
+    window.addEventListener('resize',()=>{if(window.innerWidth>1180) closeMenu();});
   }
   // Accessibility: a static layout remains legible where IntersectionObserver is unavailable.
   if ('IntersectionObserver' in window) {

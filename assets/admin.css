@@ -971,3 +971,62 @@ html:not(.js) .modal,html:not(.js) .modal-card{animation:none!important}
 /* Fixed pricing: workspace seat counters on the availability calendar */
 .cal-seats{font-size:10px;font-weight:700;letter-spacing:.02em;color:var(--text-3)}
 .slots-seats{font-size:var(--fs-sm);font-weight:700;color:var(--text-2)}
+
+/* After Hours console */
+:root {
+  --cream:#f4e9d7;
+  --white:#fff8ec;
+  --ink:#2d201a;
+  --ink2:#47332a;
+  --muted:#665044;
+  --text-3:#584338;
+  --text-4:var(--muted);
+  --charcoal:#231a16;
+  --charcoal-2:#3e2920;
+  --charcoal-pale:#f5e5d1;
+  --topbar-bg:var(--white);
+  --gold:#ff8b59;
+  --gold-dark:#943821;
+  --gold-strong:var(--gold-dark);
+  --gold-deep:var(--gold-dark);
+  --gold-soft:rgba(255,139,89,.17);
+  --gold-soft-solid:#ffc0a1;
+  --ring:rgba(148,56,33,.42);
+  --line:#dbc3ae;
+  --line-strong:#d1b49e;
+  --line-input:#a98d77;
+  --line-hover:#ad7761;
+  --line-gold:#b96d52;
+  --radius-sm:4px;
+  --radius-md:6px;
+  --radius-lg:8px;
+  --shadow-card:none;
+  --shadow-card-hover:none;
+  --shadow-btn:none;
+  --topbar-h:58px;
+}
+body {background:var(--bg);color:var(--text-1)}
+.admin-header,.admin-foot {background:var(--sidebar-bg);color:var(--cream)}
+.admin-header span {color:var(--gold-soft-solid);letter-spacing:.07em}
+.auth-main {padding-block:clamp(24px,6vh,64px)}
+.auth-card {background:var(--surface-1);border-color:var(--line);padding:clamp(24px,5vw,44px);box-shadow:none;border-top:3px solid var(--gold)}
+.auth-card::before,.kpi::before {display:none}
+.auth-card h1,.dashboard-top h1 {font-family:Georgia,'Times New Roman',serif;font-weight:400;letter-spacing:-.045em}
+.auth-card h1 em {color:var(--gold-dark)}
+.auth-card p,.dashboard-top p {font-size:13px;color:var(--text-4)}
+.auth-note a,.eyebrow,.tabs a.active,.reference {color:var(--gold-dark)}
+.sidebar-nav a.active {background:var(--gold-soft);color:var(--gold-soft-solid)}
+.sidebar-nav a,.sidebar-foot a,.btn,.btn-sm,.btn-quiet {border-radius:var(--radius-sm)}
+.btn:hover,.btn:focus-visible {transform:none}
+.btn:not(.btn-outline):not(.btn-quiet):not(.btn-danger):not(.btn-ghost) {box-shadow:none}
+.btn-outline,.btn-outline:hover {color:var(--gold-dark)}
+.auth-card input,.filters :is(input,select),.record-detail :is(input,select,textarea),.modal-card :is(input,select,textarea) {border-color:var(--line-input);border-radius:var(--radius-sm)}
+.topbar-wordmark {letter-spacing:.09em}
+.kpi {transition:border-color var(--t-fast)}
+.kpi:hover,.stats>div:hover {transform:none;box-shadow:none}
+.kpi-label {letter-spacing:.065em}
+@media (max-width:600px) {
+  .dashboard {width:calc(100% - 28px)}
+  .filters label {min-width:0;flex-basis:100%}
+  .filters .btn {min-width:0}
+}

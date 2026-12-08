@@ -196,7 +196,7 @@ $heading = $success ? 'Payment confirmed' : 'Payment not completed';
 <meta name="theme-color" content="#080a0c" />
 <title><?= drade_h($heading) ?> &mdash; Drade Consulting</title>
 <!-- Perf: cache-bust after booking UI refresh -->
-<link rel="stylesheet" href="assets/site.css?v=2" />
+<link rel="stylesheet" href="assets/site.css?v=11" />
 </head>
 <body>
 <main class="section" style="max-width:760px;margin-inline:auto;padding:96px 24px;">
@@ -208,7 +208,7 @@ $heading = $success ? 'Payment confirmed' : 'Payment not completed';
     <p class="pay-status <?= $success ? 'paid' : 'unavailable' ?>"><i aria-hidden="true"><?= $success ? '&#10003;' : '&#9888;' ?></i><?= $success ? 'Paid' : 'Not completed' ?></p>
 
     <?php if ($success): ?>
-      <p style="color:#b9bab9;line-height:1.8;margin:0;">
+      <p style="color:var(--muted);line-height:1.8;margin:0;">
         Thank you. Your payment has been received and your booking is confirmed.
         A confirmation email is on its way.
       </p>
@@ -234,7 +234,7 @@ $heading = $success ? 'Payment confirmed' : 'Payment not completed';
         <a class="underline-link" href="index.html">Return to home</a>
       </div>
     <?php else: ?>
-      <p style="color:#b9bab9;line-height:1.8;margin:0;">
+      <p style="color:var(--muted);line-height:1.8;margin:0;">
         We could not confirm your payment. No charge was applied if the transaction
         did not complete. If money left your account, it is typically reversed
         automatically by the bank &mdash; please contact us if it is not.
