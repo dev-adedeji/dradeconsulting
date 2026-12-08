@@ -48,7 +48,7 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
 <meta name="csrf-token" content="<?= drade_h($csrf) ?>" />
 <link rel="icon" type="image/jpeg" href="assets/images/drade-logo.jpeg" />
 <!-- Perf: cache-bust after booking UI refresh -->
-<link rel="stylesheet" href="assets/site.css?v=3" />
+<link rel="stylesheet" href="assets/site.css?v=11" />
 <!-- SEO: Service/Offer JSON-LD for the three bookable spaces -->
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Service","serviceType":"Event venue and workspace hire","name":"Space booking at Drade Consulting","url":"https://dradeconsulting.com.ng/reserve.php","areaServed":{"@type":"City","name":"Abuja"},"provider":{"@type":"ProfessionalService","name":"Drade Consulting","address":{"@type":"PostalAddress","streetAddress":"Plot 891 Olu Awotesu St, Utako","addressLocality":"Abuja","postalCode":"900108","addressRegion":"Federal Capital Territory","addressCountry":"NG"},"telephone":"+2347055555987","url":"https://dradeconsulting.com.ng/"},"hasOfferCatalog":{"@type":"OfferCatalog","name":"Spaces for booking","itemListElement":[{"@type":"Offer","itemOffered":{"@type":"Service","name":"Training & Conference Hall","serviceType":"Training and conference room hire"},"url":"https://dradeconsulting.com.ng/reserve.php?space=training"},{"@type":"Offer","itemOffered":{"@type":"Service","name":"Library & Shared Workspace","serviceType":"Coworking and study space hire"},"url":"https://dradeconsulting.com.ng/reserve.php?space=workspace"},{"@type":"Offer","itemOffered":{"@type":"Service","name":"Outdoor Event & Garden Space","serviceType":"Outdoor event space hire"},"url":"https://dradeconsulting.com.ng/reserve.php?space=outdoor"}]}}</script>
 </head>
@@ -56,14 +56,14 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
   <header class="site-header" id="top">
     <div class="nav-shell container">
       <a class="brand" href="index.html" aria-label="Drade Consulting, home"><img src="assets/images/drade-logo-transparent.png" alt="Drade Consulting" width="153" height="85" /></a>
-      <nav class="desktop-nav" aria-label="Main navigation"><a href="index.html#about">About us</a><a href="index.html#services">Our expertise</a><a href="index.html#spaces">Our spaces</a><a href="index.html#stories">Our story</a><a href="index.html#contact">Contact</a></nav>
+      <nav class="desktop-nav" aria-label="Main navigation"><a href="about.html">About us</a><a href="services.html">Our expertise</a><a href="index.html#spaces">Our spaces</a><a href="about.html">Our story</a><a href="contact.html">Contact</a></nav>
       <div class="nav-actions">
         <a class="header-phone" href="tel:+2347055555987" aria-label="Call Drade Consulting">+234 705 555 5987</a>
         <a class="button button-gold button-small" href="index.html#spaces">Book a space <span aria-hidden="true">&#8599;</span></a>
         <button class="mobile-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Toggle menu"><span></span><span></span><span></span></button>
       </div>
     </div>
-    <nav class="mobile-menu" id="mobile-menu" aria-label="Mobile navigation" hidden><a href="index.html#about">About us</a><a href="index.html#services">Our expertise</a><a href="index.html#spaces">Our spaces</a><a href="index.html#stories">Our story</a><a href="index.html#contact">Contact</a></nav>
+    <nav class="mobile-menu" id="mobile-menu" aria-label="Mobile navigation" hidden><a href="about.html">About us</a><a href="services.html">Our expertise</a><a href="index.html#spaces">Our spaces</a><a href="about.html">Our story</a><a href="contact.html">Contact</a></nav>
   </header>
 
   <main>
@@ -72,7 +72,7 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
       <div class="container" style="max-width:900px;">
         <span class="section-kicker">SPACE RESERVATIONS</span>
         <h1 style="font-size:clamp(30px,5vw,48px);letter-spacing:-.05em;margin:16px 0 18px;">Book a training hall, workspace or event space in Utako, Abuja</h1>
-        <p style="color:#b9bab9;line-height:1.85;max-width:640px;">Tell us which space, date and time you need. Send a request and our team will confirm availability. The price is fixed — no surprises. A request is not yet a confirmed reservation.</p>
+        <p style="color:var(--muted);line-height:1.85;max-width:640px;">Tell us which space, date and time you need. Send a request and our team will confirm availability. The price is fixed — no surprises. A request is not yet a confirmed reservation.</p>
         <div class="reserve-hero-meta">
           <span><i aria-hidden="true">&#10003;</i> Free to request</span>
           <span><i aria-hidden="true">&#10003;</i> No payment until confirmed</span>
@@ -181,6 +181,6 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
 
   <div class="toast" id="siteToast" role="status" aria-live="polite" hidden></div>
   <script defer src="assets/booking.js?v=3"></script>
-  <script defer src="assets/site.js?v=3"></script>
+  <script defer src="assets/site.js?v=6"></script>
 </body>
 </html>

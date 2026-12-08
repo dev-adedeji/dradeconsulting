@@ -97,7 +97,7 @@ if ($booking) {
 <title>Booking confirmation &mdash; Drade Consulting</title>
 <link rel="icon" type="image/jpeg" href="assets/images/drade-logo.jpeg" />
 <!-- Perf: cache-bust after booking UI refresh -->
-<link rel="stylesheet" href="assets/site.css?v=2" />
+<link rel="stylesheet" href="assets/site.css?v=11" />
 </head>
 <body>
 <header class="site-header" id="top">
@@ -112,10 +112,10 @@ if ($booking) {
       <span class="section-kicker">BOOKING</span>
       <h1 style="font-size:clamp(28px,5vw,42px);letter-spacing:-.05em;margin:16px 0 18px;"><?= $isPaid ? 'Payment confirmed' : 'Thank you' ?></h1>
       <p class="pay-status <?= $chipClass ?>"><i aria-hidden="true"><?= $chipIcon ?></i><?= drade_h($chipLabel) ?></p>
-      <p style="color:#b9bab9;line-height:1.85;margin:0;"><?= drade_h($message) ?></p>
+      <p style="color:var(--muted);line-height:1.85;margin:0;"><?= drade_h($message) ?></p>
 
       <?php if ($invalidLink): ?>
-        <p style="color:#b9bab9;line-height:1.85;margin:22px 0 0;">This booking link is invalid or has expired. Please use the link provided in your booking email, or contact us and we will help.</p>
+        <p style="color:var(--muted);line-height:1.85;margin:22px 0 0;">This booking link is invalid or has expired. Please use the link provided in your booking email, or contact us and we will help.</p>
       <?php else: ?>
       <!-- Shared summary card -->
       <div class="pay-panel">

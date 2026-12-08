@@ -157,7 +157,7 @@ if ($booking) {
 <title><?= drade_h($heading) ?> &mdash; Drade Consulting</title>
 <link rel="icon" type="image/jpeg" href="assets/images/drade-logo.jpeg" />
 <!-- Perf: cache-bust after booking UI refresh -->
-<link rel="stylesheet" href="assets/site.css?v=2" />
+<link rel="stylesheet" href="assets/site.css?v=11" />
 </head>
 <body>
 <header class="site-header" id="top">
@@ -174,17 +174,17 @@ if ($booking) {
       <p class="pay-status <?= $chipClass ?>"><i aria-hidden="true"><?= $chipIcon ?></i><?= drade_h($chipLabel) ?></p>
 
       <?php if ($state === 'paid'): ?>
-        <p style="color:#b9bab9;line-height:1.85;margin:0;">This booking has already been paid. Thank you.</p>
+        <p style="color:var(--muted);line-height:1.85;margin:0;">This booking has already been paid. Thank you.</p>
       <?php elseif ($state === 'awaiting' && $holdLapsed): ?>
-        <p style="color:#b9bab9;line-height:1.85;margin:0;">This payment link has expired. Please contact Drade to reissue it.</p>
+        <p style="color:var(--muted);line-height:1.85;margin:0;">This payment link has expired. Please contact Drade to reissue it.</p>
       <?php elseif ($state === 'awaiting'): ?>
-        <p style="color:#b9bab9;line-height:1.85;margin:0;">Your booking is awaiting confirmation. Our team will contact you with availability and pricing. You will be able to pay once it is confirmed.</p>
+        <p style="color:var(--muted);line-height:1.85;margin:0;">Your booking is awaiting confirmation. Our team will contact you with availability and pricing. You will be able to pay once it is confirmed.</p>
       <?php elseif ($state === 'notfound'): ?>
-        <p style="color:#b9bab9;line-height:1.85;margin:0;">We could not find a booking with that reference. Please check the link in your email, or contact us and we will help.</p>
+        <p style="color:var(--muted);line-height:1.85;margin:0;">We could not find a booking with that reference. Please check the link in your email, or contact us and we will help.</p>
       <?php elseif ($state === 'invalid'): ?>
-        <p style="color:#b9bab9;line-height:1.85;margin:0;">This payment link is invalid or has expired. Please use the link provided in your booking email, or contact us.</p>
+        <p style="color:var(--muted);line-height:1.85;margin:0;">This payment link is invalid or has expired. Please use the link provided in your booking email, or contact us.</p>
       <?php else: ?>
-        <p style="color:#b9bab9;line-height:1.85;margin:0;"><?= drade_h($errorMsg !== '' ? $errorMsg : 'We could not start the payment right now. Please try again later.') ?></p>
+        <p style="color:var(--muted);line-height:1.85;margin:0;"><?= drade_h($errorMsg !== '' ? $errorMsg : 'We could not start the payment right now. Please try again later.') ?></p>
       <?php endif; ?>
 
       <?php if ($booking && $state !== 'invalid' && $state !== 'notfound'): ?>

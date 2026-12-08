@@ -100,7 +100,7 @@ $csrfField = drade_csrf_field();
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- Login card uses the same Sora headings + Manrope body as the admin shell -->
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<!-- Perf: cache-bust admin.css (v3 Warm Modern reskin) --><link rel="stylesheet" href="../assets/admin.css?v=9">
+<link rel="stylesheet" href="../assets/admin.css?v=10">
 </head>
 <body>
 <header class="admin-header">
