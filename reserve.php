@@ -48,11 +48,11 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
 <meta name="csrf-token" content="<?= drade_h($csrf) ?>" />
 <link rel="icon" type="image/jpeg" href="assets/images/drade-logo.jpeg" />
 <!-- Perf: cache-bust after booking UI refresh -->
-<link rel="stylesheet" href="assets/site.css?v=11" />
+<link rel="stylesheet" href="assets/site.css?v=12" />
 <!-- SEO: Service/Offer JSON-LD for the three bookable spaces -->
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Service","serviceType":"Event venue and workspace hire","name":"Space booking at Drade Consulting","url":"https://dradeconsulting.com.ng/reserve.php","areaServed":{"@type":"City","name":"Abuja"},"provider":{"@type":"ProfessionalService","name":"Drade Consulting","address":{"@type":"PostalAddress","streetAddress":"Plot 891 Olu Awotesu St, Utako","addressLocality":"Abuja","postalCode":"900108","addressRegion":"Federal Capital Territory","addressCountry":"NG"},"telephone":"+2347055555987","url":"https://dradeconsulting.com.ng/"},"hasOfferCatalog":{"@type":"OfferCatalog","name":"Spaces for booking","itemListElement":[{"@type":"Offer","itemOffered":{"@type":"Service","name":"Training & Conference Hall","serviceType":"Training and conference room hire"},"url":"https://dradeconsulting.com.ng/reserve.php?space=training"},{"@type":"Offer","itemOffered":{"@type":"Service","name":"Library & Shared Workspace","serviceType":"Coworking and study space hire"},"url":"https://dradeconsulting.com.ng/reserve.php?space=workspace"},{"@type":"Offer","itemOffered":{"@type":"Service","name":"Outdoor Event & Garden Space","serviceType":"Outdoor event space hire"},"url":"https://dradeconsulting.com.ng/reserve.php?space=outdoor"}]}}</script>
 </head>
-<body class="reserve-page">
+<body class="reserve-page transaction-page">
   <header class="site-header" id="top">
     <div class="nav-shell container">
       <a class="brand" href="index.html" aria-label="Drade Consulting, home"><img src="assets/images/drade-logo-transparent.png" alt="Drade Consulting" width="153" height="85" /></a>
@@ -68,10 +68,10 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
 
   <main>
     <!-- Booking hero with trust points -->
-    <section class="section reserve-hero" style="padding-top:70px;">
+    <section class="section reserve-hero">
       <div class="container" style="max-width:900px;">
         <span class="section-kicker">SPACE RESERVATIONS</span>
-        <h1 style="font-size:clamp(30px,5vw,48px);letter-spacing:-.05em;margin:16px 0 18px;">Book a training hall, workspace or event space in Utako, Abuja</h1>
+        <h1>Book a training hall, workspace or event space in Utako, Abuja</h1>
         <p style="color:var(--muted);line-height:1.85;max-width:640px;">Tell us which space, date and time you need. Send a request and our team will confirm availability. The price is fixed — no surprises. A request is not yet a confirmed reservation.</p>
         <div class="reserve-hero-meta">
           <span><i aria-hidden="true">&#10003;</i> Free to request</span>

@@ -157,9 +157,9 @@ if ($booking) {
 <title><?= drade_h($heading) ?> &mdash; Drade Consulting</title>
 <link rel="icon" type="image/jpeg" href="assets/images/drade-logo.jpeg" />
 <!-- Perf: cache-bust after booking UI refresh -->
-<link rel="stylesheet" href="assets/site.css?v=11" />
+<link rel="stylesheet" href="assets/site.css?v=12" />
 </head>
-<body>
+<body class="transaction-page">
 <header class="site-header" id="top">
   <div class="nav-shell container">
     <a class="brand" href="index.html" aria-label="Drade Consulting, home"><img src="assets/images/drade-logo-transparent.png" alt="Drade Consulting" width="153" height="85" /></a>
@@ -167,10 +167,10 @@ if ($booking) {
   </div>
 </header>
 <main>
-  <section class="section" style="padding-top:70px;">
+  <section class="section">
     <div class="container" style="max-width:680px;">
       <span class="section-kicker">SECURE PAYMENT</span>
-      <h1 style="font-size:clamp(28px,5vw,42px);letter-spacing:-.05em;margin:16px 0 18px;"><?= drade_h($heading) ?></h1>
+      <h1><?= drade_h($heading) ?></h1>
       <p class="pay-status <?= $chipClass ?>"><i aria-hidden="true"><?= $chipIcon ?></i><?= drade_h($chipLabel) ?></p>
 
       <?php if ($state === 'paid'): ?>

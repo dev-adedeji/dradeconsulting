@@ -489,7 +489,22 @@ h1,h2,h3 {letter-spacing:-.04em;font-weight:400}
 .dropdown,.flyout {border-radius:0}
 .section-kicker {letter-spacing:.06em}
 .section-kicker::before {display:none}
-.page-head h1,.after-hours-home h2 {font-size:clamp(2.35rem,4.4vw,4.25rem);line-height:1.02}
+.after-hours-home h2 {font-size:clamp(2.35rem,4.4vw,4.25rem);line-height:1.02}
+.page-head h1,.transaction-page h1 {font-size:clamp(1.95rem,min(3.8vw,6.5vh),3.25rem);line-height:1.06}
+.page-head {padding-top:24px}
+.page-head .lede {margin-top:10px;font-size:1rem}
+.page-grid {padding-block:22px 36px;grid-template-columns:minmax(210px,255px) minmax(0,1fr);gap:clamp(20px,3vw,36px)}
+.page-photo {height:clamp(200px,37vh,330px)}
+.prose {margin-top:18px}
+.prose p {font-size:1rem;margin-bottom:13px}
+.prose h2 {margin-top:23px}
+.info-card,.value-card,.lookup-form,.contact-form,.contact-form.reserve-card {padding:clamp(18px,2.2vw,26px)}
+.contact-lines {margin-block:18px;gap:12px}
+.transaction-page .section {padding-block:clamp(24px,5vh,48px)}
+.transaction-page .reserve-hero {background:var(--cream)}
+.transaction-page .reserve-hero + .section {padding-top:0}
+.transaction-page .return-panel {max-width:760px;padding-inline:24px}
+.transaction-page h1 {margin:12px 0 16px}
 .page-photo,.info-card,.sidebar,.value-card,.note-box,.contact-form,.lookup-form,.booking-dialog,.video-dialog {border-radius:0;box-shadow:none}
 .info-card:hover {transform:none;box-shadow:none}
 .booking-aside::before {background:linear-gradient(180deg,#231a16f2,#231a1678)}
@@ -574,6 +589,10 @@ h1,h2,h3 {letter-spacing:-.04em;font-weight:400}
   .after-hours-home .space-card:has([data-book="training"])>a {order:0}
   .after-hours-home .space-card img {aspect-ratio:1.62}
   .after-hours-home :is(.section,.services-in) {padding-block:44px}
+}
+
+@media (max-width:900px) {
+  .page-grid {grid-template-columns:minmax(0,1fr)}
 }
 
 @media (max-width:380px) {
