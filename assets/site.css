@@ -601,3 +601,50 @@ h1,h2,h3 {letter-spacing:-.04em;font-weight:400}
   .site-header .logo img {max-width:64px}
   .site-header .logo .word span {letter-spacing:.13em}
 }
+
+/* Content must shrink within grids before long labels or addresses wrap. */
+:is(.page-grid,.contact-split,.card-grid,.value-grid,.form-row,.booking-form-grid,.foot-in,.contact-invite .section)>* {
+  min-width:0;
+}
+:is(.page-grid,.foot-in,.booking-dialog,.contact-invite) :is(p,address,h1,h2,h3,h4,a,small,label) {
+  overflow-wrap:anywhere;
+}
+:is(input,select,textarea) {min-width:0;max-width:100%}
+.card-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+.value-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+.form-row {grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}
+.contact-split {grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}
+.contact-lines {gap:22px;margin:0 0 24px}
+.contact-lines>div {display:grid;gap:7px;justify-items:start}
+.contact-lines span {margin:0;line-height:1.5}
+.contact-lines :is(address,a,p) {line-height:1.65}
+.contact-lines .contact-directions {display:inline-block;margin-top:5px;font-size:.9rem}
+.contact-lines a {font-size:1rem}
+.social-row {gap:12px}
+.social-row a {border-radius:0}
+.contact-form .form-heading {margin-bottom:22px}
+.contact-form .form-heading h3 {margin:8px 0 0;line-height:1.3}
+.contact-form .form-heading span {letter-spacing:.12em;line-height:1.6}
+.contact-form label {line-height:1.55;margin-bottom:18px}
+.contact-form :is(input,select,textarea) {margin-top:8px;line-height:1.5}
+.contact-form textarea {display:block}
+.contact-form .privacy-note {line-height:1.6;margin:0 0 18px}
+.location-section {margin-top:12px;min-width:0}
+.location-heading {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:18px;margin-bottom:22px}
+.location-heading h2 {font-size:clamp(1.7rem,3vw,2.4rem);line-height:1.15}
+.location-heading p {margin-top:9px;color:var(--muted)}
+.location-map {display:block;width:100%;height:clamp(280px,45vh,440px);border:1px solid var(--line);background:var(--paper)}
+.side-links a {gap:12px}
+.side-links a span {flex-shrink:0}
+.foot-in :is(p,address) {line-height:1.8}
+@media (max-width:1000px) {
+  .card-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:900px) {
+  .contact-split {grid-template-columns:minmax(0,1fr);gap:32px}
+}
+@media (max-width:650px) {
+  .card-grid,.value-grid,.form-row {grid-template-columns:minmax(0,1fr)}
+  .contact-form :is(input,select,textarea) {font-size:16px}
+  .location-heading {align-items:flex-start}
+}

@@ -97,7 +97,7 @@ if ($booking) {
 <title>Booking confirmation &mdash; Drade Consulting</title>
 <link rel="icon" type="image/jpeg" href="assets/images/drade-logo.jpeg" />
 <!-- Perf: cache-bust after booking UI refresh -->
-<link rel="stylesheet" href="assets/site.css?v=12" />
+<link rel="stylesheet" href="assets/site.css?v=13" />
 </head>
 <body class="transaction-page">
 <header class="site-header" id="top">

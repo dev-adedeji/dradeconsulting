@@ -196,7 +196,7 @@ $heading = $success ? 'Payment confirmed' : 'Payment not completed';
 <meta name="theme-color" content="#080a0c" />
 <title><?= drade_h($heading) ?> &mdash; Drade Consulting</title>
 <!-- Perf: cache-bust after booking UI refresh -->
-<link rel="stylesheet" href="assets/site.css?v=12" />
+<link rel="stylesheet" href="assets/site.css?v=13" />
 </head>
 <body class="transaction-page">
 <main class="section return-panel">
