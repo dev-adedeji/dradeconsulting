@@ -36,8 +36,6 @@ $adminHideTitle = isset($adminHideTitle) && $adminHideTitle === true;
 // Icons come only from drade_icon().
 $adminNav = [
     'bookings'     => ['label' => 'Bookings',     'href' => 'dashboard.php',          'icon' => 'bookings'],
-    // Admin-only create flow: booking + fixed price + discount, then confirm.
-    'create-booking' => ['label' => 'Create booking', 'href' => 'create-booking.php',   'icon' => 'bookings'],
     'availability' => ['label' => 'Availability', 'href' => 'availability.php',       'icon' => 'availability'],
     'settings'     => ['label' => 'Settings',     'href' => 'settings.php',           'icon' => 'settings'],
     'staff'        => ['label' => 'Staff',        'href' => 'settings.php?tab=staff', 'icon' => 'staff'],
@@ -129,7 +127,7 @@ try {
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <!-- JS flag must land before CSS: modals stay inline (usable) without JS -->
 <script>document.documentElement.classList.add('js');</script>
-<link rel="stylesheet" href="../assets/admin.css?v=11">
+<link rel="stylesheet" href="../assets/admin.css?v=13">
 </head>
 <body>
 <a class="skip-link" href="#admin-main">Skip to content</a>

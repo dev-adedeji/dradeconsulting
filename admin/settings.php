@@ -469,6 +469,9 @@ $activeTab = isset($_GET['tab']) && is_string($_GET['tab']) ? $_GET['tab'] : 'sp
 if (!in_array($activeTab, $validTabs, true)) {
     $activeTab = 'spaces';
 }
+if (in_array($activeTab, ['rates', 'rules'], true)) {
+    $activeTab = 'spaces';
+}
 
 // All settings keys are read once into $current.
 $current = [];
@@ -552,8 +555,6 @@ require __DIR__ . '/partials/header.php';
     // Payments + Notifications tabs removed from the UI; backends stay intact.
     $tabLabels = [
         'spaces' => 'Spaces',
-        'rates'  => 'Rates',
-        'rules'  => 'Booking Rules',
         'staff'  => 'Staff Access',
     ];
   ?>

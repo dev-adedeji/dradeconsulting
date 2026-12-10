@@ -25,8 +25,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/site.css?v=13" />
-  <script defer src="assets/site.js?v=6"></script>
+  <link rel="stylesheet" href="assets/site.css?v=14" />
+  <script defer src="assets/site.js?v=7"></script>
 </head>
 <body class="after-hours-home">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -111,10 +111,12 @@
       <h2>Find your space</h2>
       <form class="book-grid" id="heroBooking">
         <label>Space<select id="heroSpace"><option value="training">Training &amp; Conference Hall</option><option value="outdoor">Outdoor Event &amp; Garden Space</option><option value="workspace">Library &amp; Shared Workspace</option></select></label>
-        <label>Date<input type="date" id="heroDate" /></label>
+        <label>Date<input type="date" id="heroDate" required /></label>
         <label>Guests<input type="number" id="heroGuests" value="1" min="1" max="500" /></label>
         <button class="btn-dark" type="submit">Check availability</button>
       </form>
+      <div class="availability-result" id="heroAvailability" role="status" aria-live="polite"></div>
+      <button class="availability-continue" id="heroContinue" type="button" hidden>Continue with this space</button>
     </div></div>
 
     <section class="section" id="spaces">
