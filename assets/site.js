@@ -128,13 +128,60 @@
     if (heroBooking) {
       const date = $('#heroDate', heroBooking);
       const guests = $('#heroGuests', heroBooking);
+      const result = $('#heroAvailability');
+      const continueButton = $('#heroContinue');
+      const checkButton = $('button[type="submit"]', heroBooking);
+      let checkedSelection = null;
+      let checkSequence = 0;
       date.min = todayString();
-      heroBooking.addEventListener('submit', event => {
+      heroBooking.addEventListener('input', () => {
+        checkSequence++;
+        checkedSelection = null;
+        continueButton.hidden = true;
+        result.textContent = '';
+        checkButton.disabled = false;
+        checkButton.textContent = 'Check availability';
+      });
+      continueButton.addEventListener('click', () => {
+        if (checkedSelection) openBooking(checkedSelection.venue, continueButton, checkedSelection);
+      });
+      heroBooking.addEventListener('submit', async event => {
         event.preventDefault();
-        openBooking($('#heroSpace', heroBooking).value, event.submitter, {
-          date: date.value,
-          guests: guests.value || '1'
-        });
+        if (!heroBooking.reportValidity()) return;
+        const sequence = ++checkSequence;
+        const selection = { venue: $('#heroSpace', heroBooking).value, date: date.value, guests: guests.value || '1' };
+        continueButton.hidden = true;
+        checkedSelection = null;
+        checkButton.disabled = true;
+        checkButton.textContent = 'Checking…';
+        result.textContent = 'Checking the booking calendar…';
+        try {
+          const response = await fetch('api/pricing.php?venue=' + encodeURIComponent(selection.venue) + '&date=' + encodeURIComponent(selection.date), {
+            headers: { Accept: 'application/json' }, credentials: 'same-origin',
+            signal: AbortSignal.timeout(12000)
+          });
+          const out = await response.json();
+          if (sequence !== checkSequence) return;
+          if (!response.ok || out.ok !== true || !out.state || typeof out.available !== 'boolean') throw new Error('Unavailable response');
+          const limit = out.seats_left ?? out.capacity;
+          if (!out.available) {
+            result.textContent = 'This space is unavailable on your selected date. Please try another date or space.';
+          } else if (limit !== null && limit !== undefined && Number(selection.guests) > Number(limit)) {
+            result.textContent = 'This date can accommodate ' + Number(limit) + ' people. Please reduce your guest count or choose another date.';
+          } else {
+            result.textContent = 'Available for your selected date and guest count.' + (out.seats_left != null ? ' ' + out.seats_left + ' workspace seats remaining.' : '') + ' Continue to enter your times and details. Availability is checked again when you submit.';
+            checkedSelection = selection;
+            continueButton.hidden = false;
+          }
+        } catch (error) {
+          if (sequence !== checkSequence) return;
+          result.textContent = 'We could not check availability right now. Please try again or contact us.';
+        } finally {
+          if (sequence === checkSequence) {
+            checkButton.disabled = false;
+            checkButton.textContent = 'Check availability';
+          }
+        }
       });
     }
     $$('[data-book]').forEach(btn => btn.addEventListener('click', () => { closeMenu(); openBooking(btn.dataset.book, btn); }));

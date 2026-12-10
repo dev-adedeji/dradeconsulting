@@ -635,6 +635,9 @@ h1,h2,h3 {letter-spacing:-.04em;font-weight:400}
 .location-heading p {margin-top:9px;color:var(--muted)}
 .location-map {display:block;width:100%;height:clamp(280px,45vh,440px);border:1px solid var(--line);background:var(--paper)}
 .side-links a {gap:12px}
+.availability-result:not(:empty) {margin-top:18px;max-width:72ch;line-height:1.65}
+.availability-continue {margin-top:14px;padding:10px 16px;border:1px solid var(--ember);background:var(--ember);color:var(--charcoal);font:inherit;cursor:pointer}
+.book-grid button:disabled {opacity:.65;cursor:wait}
 .side-links a span {flex-shrink:0}
 .foot-in :is(p,address) {line-height:1.8}
 @media (max-width:1000px) {

@@ -119,6 +119,7 @@ if ($date !== '') {
         $dayState = drade_venue_day_state((int) $venue['id'], $date);
     } catch (Throwable $e) {
         drade_log_error('pricing day_state failed: ' . $e->getMessage());
+        drade_json(['ok' => false, 'error' => 'Availability could not be checked. Please try again shortly.'], 503);
     }
     $state       = (string) ($dayState['state'] ?? 'open');
     $overlapping = $state === 'booked' || $state === 'held';
@@ -142,6 +143,7 @@ drade_json([
     // Workspace seat figures; null for whole-day spaces.
     'seats_total' => $dayState['seats_total'] ?? null,
     'seats_left'  => $dayState['seats_left'] ?? null,
+    'capacity' => $venue['capacity'] === null ? null : (int) $venue['capacity'],
     // Legacy fields kept for older callers: a busy day reports overlapping.
     'blocked'     => $blocked ? [['date' => $date, 'start' => $start, 'end' => $end]] : [],
     'overlapping' => $overlapping,
