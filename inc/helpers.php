@@ -605,6 +605,7 @@ function drade_venue_day_state(int $venueId, string $date): array
         }
     } catch (Throwable $e) {
         drade_log_error('venue_day_state failed: ' . $e->getMessage());
+        throw new RuntimeException('Availability could not be checked.', 0, $e);
     }
 
     return $result;

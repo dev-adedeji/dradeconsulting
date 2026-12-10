@@ -48,7 +48,7 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
 <meta name="csrf-token" content="<?= drade_h($csrf) ?>" />
 <link rel="icon" type="image/jpeg" href="assets/images/drade-logo.jpeg" />
 <!-- Perf: cache-bust after booking UI refresh -->
-<link rel="stylesheet" href="assets/site.css?v=15" />
+<link rel="stylesheet" href="assets/site.css?v=16" />
 <!-- SEO: Service/Offer JSON-LD for the three bookable spaces -->
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Service","serviceType":"Event venue and workspace hire","name":"Space booking at Drade Consulting","url":"https://dradeconsulting.com.ng/reserve.php","areaServed":{"@type":"City","name":"Abuja"},"provider":{"@type":"ProfessionalService","name":"Drade Consulting","address":{"@type":"PostalAddress","streetAddress":"Plot 891 Olu Awotesu St, Utako","addressLocality":"Abuja","postalCode":"900108","addressRegion":"Federal Capital Territory","addressCountry":"NG"},"telephone":"+2347055555987","url":"https://dradeconsulting.com.ng/"},"hasOfferCatalog":{"@type":"OfferCatalog","name":"Spaces for booking","itemListElement":[{"@type":"Offer","itemOffered":{"@type":"Service","name":"Training & Conference Hall","serviceType":"Training and conference room hire"},"url":"https://dradeconsulting.com.ng/reserve.php?space=training"},{"@type":"Offer","itemOffered":{"@type":"Service","name":"Library & Shared Workspace","serviceType":"Coworking and study space hire"},"url":"https://dradeconsulting.com.ng/reserve.php?space=workspace"},{"@type":"Offer","itemOffered":{"@type":"Service","name":"Outdoor Event & Garden Space","serviceType":"Outdoor event space hire"},"url":"https://dradeconsulting.com.ng/reserve.php?space=outdoor"}]}}</script>
 </head>
@@ -59,7 +59,7 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
       <nav class="desktop-nav" aria-label="Main navigation"><a href="about.html">About us</a><a href="services.html">Our expertise</a><a href="index.html#spaces">Our spaces</a><a href="about.html">Our story</a><a href="contact.html">Contact</a></nav>
       <div class="nav-actions">
         <a class="header-phone" href="tel:+2347055555987" aria-label="Call Drade Consulting">+234 705 555 5987</a>
-        <a class="button button-gold button-small" href="index.html#spaces">Book a space <span aria-hidden="true">&#8599;</span></a>
+        <a class="button button-gold button-small" href="index.html#spaces">Book a space <span aria-hidden="true"><svg class="site-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span></a>
         <button class="mobile-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Toggle menu"><span></span><span></span><span></span></button>
       </div>
     </div>
@@ -130,7 +130,7 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
             </div>
             <div class="hidden-trap" aria-hidden="true"><label>Leave blank <input name="website" autocomplete="off" tabindex="-1" /></label></div>
             <label class="consent-row"><input type="checkbox" name="consent" required /> <span>I understand this is a request, not a confirmed reservation, and agree to be contacted about it.</span></label>
-            <button type="submit" class="button button-gold booking-submit" id="reserveSubmit">Submit booking request <span aria-hidden="true">&#8599;</span></button>
+            <button type="submit" class="button button-gold booking-submit" id="reserveSubmit">Submit booking request <span aria-hidden="true"><svg class="site-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span></button>
             <p class="booking-feedback" role="status" aria-live="polite" id="reserveFeedback"></p>
             <!-- Polished success state with reference and next steps -->
             <div class="booking-success" id="reserveSuccess" hidden tabindex="-1">
@@ -149,9 +149,9 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
               </ol>
               <div class="booking-success-cta">
               <?php if ($waLink !== ''): ?>
-                <a class="button button-gold" id="reserveWhatsapp" href="<?= drade_h($waLink) ?>" target="_blank" rel="noopener">Chat with us on WhatsApp <span aria-hidden="true">&#8599;</span></a>
+                <a class="button button-gold" id="reserveWhatsapp" href="<?= drade_h($waLink) ?>" target="_blank" rel="noopener">Chat with us on WhatsApp <span aria-hidden="true"><svg class="site-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span></a>
               <?php else: ?>
-                <a class="underline-link" href="mailto:booking@dradeconsulting.com.ng">Email the bookings team &#8599;</a>
+                <a class="underline-link" href="mailto:booking@dradeconsulting.com.ng">Email the bookings team <svg class="site-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
               <?php endif; ?>
               </div>
             </div>
@@ -176,11 +176,11 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
 
   <?php if ($waLink !== ''): ?>
   <!-- Float uses shared class; compact circle on mobile -->
-  <a class="whatsapp-float" href="<?= drade_h($waLink) ?>" target="_blank" rel="noopener" aria-label="Chat with Drade Consulting on WhatsApp"><span class="whatsapp-float-label">WhatsApp</span> <span class="whatsapp-float-arrow" aria-hidden="true">&#8599;</span></a>
+  <a class="whatsapp-float" href="<?= drade_h($waLink) ?>" target="_blank" rel="noopener" aria-label="Chat with Drade Consulting on WhatsApp"><span class="whatsapp-float-label">WhatsApp</span> <span class="whatsapp-float-arrow" aria-hidden="true"><svg class="site-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span></a>
   <?php endif; ?>
 
   <div class="toast" id="siteToast" role="status" aria-live="polite" hidden></div>
   <script defer src="assets/booking.js?v=3"></script>
-  <script defer src="assets/site.js?v=8"></script>
+  <script defer src="assets/site.js?v=9"></script>
 </body>
 </html>

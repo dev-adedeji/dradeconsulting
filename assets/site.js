@@ -162,6 +162,10 @@
           });
           const out = await response.json();
           if (sequence !== checkSequence) return;
+          if (response.status === 429) {
+            result.textContent = 'Availability checks are temporarily limited. Please wait a few minutes and try again, or contact us to check your date.';
+            return;
+          }
           if (!response.ok || out.ok !== true || !out.state || typeof out.available !== 'boolean') throw new Error('Unavailable response');
           const limit = out.seats_left ?? out.capacity;
           if (!out.available) {
