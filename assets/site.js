@@ -314,6 +314,20 @@
   });
   // Perf: hero video starts after first interaction or full load, never with reduced-motion.
   const heroVideo = document.querySelector('.hero-video');
+  const motionToggle = document.querySelector('.hero-motion-toggle');
+  if (heroVideo && motionToggle) {
+    const updateMotionLabel = () => {
+      motionToggle.textContent = heroVideo.paused ? 'Play background' : 'Pause background';
+      motionToggle.setAttribute('aria-pressed', String(!heroVideo.paused));
+    };
+    heroVideo.addEventListener('play', updateMotionLabel);
+    heroVideo.addEventListener('pause', updateMotionLabel);
+    motionToggle.addEventListener('click', () => {
+      if (heroVideo.paused) heroVideo.play().catch(() => {});
+      else heroVideo.pause();
+    });
+    updateMotionLabel();
+  }
   if (heroVideo && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     let heroStarted = false;
     const startHeroVideo = () => {

@@ -25,8 +25,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/site.css?v=14" />
-  <script defer src="assets/site.js?v=7"></script>
+  <link rel="stylesheet" href="assets/site.css?v=15" />
+  <script defer src="assets/site.js?v=8"></script>
 </head>
 <body class="after-hours-home">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -98,12 +98,14 @@
   <main id="main">
 
     <section class="hero">
-      <img class="bg" src="assets/images/outdoor.jpg" alt="" width="1400" height="820" fetchpriority="high" />
+      <video class="hero-video compound-background" muted loop playsinline preload="none" poster="assets/images/office-compound.jpg" aria-hidden="true">
+        <source src="assets/videos/office-compound-hero.mp4" type="video/mp4" />
+      </video>
       <div class="shade" aria-hidden="true"></div>
       <div class="hero-in">
         <h1>Serious about<br />your <em>next move.</em></h1>
         <p class="lede">Host an event, run a training session or find a quiet desk in Utako, Abuja. When the numbers matter, our advisory team is here, too.</p>
-        <div class="hero-links"><a href="#spaces">Explore the spaces <span aria-hidden="true">↓</span></a><a href="#advisory">Talk business <span aria-hidden="true">↓</span></a></div>
+        <div class="hero-links"><a href="#spaces">Explore the spaces <span aria-hidden="true">↓</span></a><a href="#advisory">Talk business <span aria-hidden="true">↓</span></a><button type="button" class="hero-motion-toggle" aria-pressed="false">Pause background</button></div>
       </div>
     </section>
 
