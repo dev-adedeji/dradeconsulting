@@ -638,6 +638,13 @@ h1,h2,h3 {letter-spacing:-.04em;font-weight:400}
 .availability-result:not(:empty) {margin-top:18px;max-width:72ch;line-height:1.65}
 .availability-continue {margin-top:14px;padding:10px 16px;border:1px solid var(--ember);background:var(--ember);color:var(--charcoal);font:inherit;cursor:pointer}
 .book-grid button:disabled {opacity:.65;cursor:wait}
+.site-icon {display:inline-block;width:1em;height:1em;margin-left:.3em;vertical-align:-.12em;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.mobile-spaces {border-bottom:1px solid var(--line)}
+.mobile-spaces summary {display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 4px;list-style:none;font-weight:700;cursor:pointer}
+.mobile-spaces summary::-webkit-details-marker {display:none}
+.mobile-spaces summary::after {content:"";width:8px;height:8px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin-right:8px}
+.mobile-spaces[open] summary::after {transform:rotate(225deg)}
+.site-header .mobile-spaces a {display:block;padding-left:18px;font-weight:500}
 .after-hours-home .hero .compound-background {position:absolute;inset:0 0 0 auto;width:56%;height:100%;object-fit:cover;object-position:center 28%}
 .after-hours-home .hero .shade {background:linear-gradient(90deg,var(--charcoal) 30%,#231a16db 48%,#231a1659 74%,#231a1633)}
 .hero-motion-toggle {background:none;border:1px solid #f4e9d775;padding:7px 11px;color:inherit;font:inherit;font-size:13px;cursor:pointer}

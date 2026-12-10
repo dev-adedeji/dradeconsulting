@@ -157,13 +157,13 @@ if ($booking) {
 <title><?= drade_h($heading) ?> &mdash; Drade Consulting</title>
 <link rel="icon" type="image/jpeg" href="assets/images/drade-logo.jpeg" />
 <!-- Perf: cache-bust after booking UI refresh -->
-<link rel="stylesheet" href="assets/site.css?v=15" />
+<link rel="stylesheet" href="assets/site.css?v=16" />
 </head>
 <body class="transaction-page">
 <header class="site-header" id="top">
   <div class="nav-shell container">
     <a class="brand" href="index.html" aria-label="Drade Consulting, home"><img src="assets/images/drade-logo-transparent.png" alt="Drade Consulting" width="153" height="85" /></a>
-    <div class="nav-actions"><a class="button button-gold button-small" href="index.html">Back to home <span aria-hidden="true">&#8599;</span></a></div>
+    <div class="nav-actions"><a class="button button-gold button-small" href="index.html">Back to home <span aria-hidden="true"><svg class="site-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span></a></div>
   </div>
 </header>
 <main>
@@ -204,20 +204,20 @@ if ($booking) {
       <?php endif; ?>
 
       <?php if ($state === 'paid'): ?>
-        <p class="pay-actions"><a class="button button-gold" href="booking-thank-you.php?ref=<?= drade_h(rawurlencode($reference)) ?>&amp;t=<?= drade_h(rawurlencode($token)) ?>">View booking details <span aria-hidden="true">&#8599;</span></a></p>
+        <p class="pay-actions"><a class="button button-gold" href="booking-thank-you.php?ref=<?= drade_h(rawurlencode($reference)) ?>&amp;t=<?= drade_h(rawurlencode($token)) ?>">View booking details <span aria-hidden="true"><svg class="site-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span></a></p>
       <?php elseif ($state === 'ready'): ?>
-        <p class="pay-actions"><a class="button button-gold" href="<?= drade_h($url ?? '#') ?>">Continue to payment <span aria-hidden="true">&#8599;</span></a></p>
+        <p class="pay-actions"><a class="button button-gold" href="<?= drade_h($url ?? '#') ?>">Continue to payment <span aria-hidden="true"><svg class="site-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span></a></p>
       <?php endif; ?>
 
       <?php if ($whatsappLink !== '' && $state !== 'invalid'): ?>
-        <p class="pay-note"><i aria-hidden="true">&#128172;</i><span>Questions about this booking? <a class="underline-link" style="font-size:inherit" href="<?= drade_h($whatsappLink) ?>" target="_blank" rel="noopener">Chat with us on WhatsApp &#8599;</a></span></p>
+        <p class="pay-note"><i aria-hidden="true">&#128172;</i><span>Questions about this booking? <a class="underline-link" style="font-size:inherit" href="<?= drade_h($whatsappLink) ?>" target="_blank" rel="noopener">Chat with us on WhatsApp <svg class="site-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a></span></p>
       <?php endif; ?>
       <p class="pay-note"><i aria-hidden="true">&#128274;</i><span>Payments are processed securely by Paystack. Your card details are never seen or stored by us.</span></p>
       <div class="pay-actions">
         <?php if ($booking): ?>
-          <a class="underline-link" href="booking-thank-you.php?ref=<?= drade_h(rawurlencode($reference)) ?>&amp;t=<?= drade_h(rawurlencode($token)) ?>">Booking status &#8599;</a>
+          <a class="underline-link" href="booking-thank-you.php?ref=<?= drade_h(rawurlencode($reference)) ?>&amp;t=<?= drade_h(rawurlencode($token)) ?>">Booking status <svg class="site-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
         <?php endif; ?>
-        <a class="underline-link" href="index.html">Return home &#8599;</a>
+        <a class="underline-link" href="index.html">Return home <svg class="site-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
       </div>
     </div>
   </section>

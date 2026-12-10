@@ -14,76 +14,11 @@ require_once __DIR__ . '/../inc/bootstrap.php';
 require_once __DIR__ . '/../inc/helpers.php';
 require_once __DIR__ . '/../inc/db.php';
 
-/**
- * Simple file-based rate limit stored OUTSIDE the webroot, keyed per bucket+IP.
- * Returns true when the request is allowed, false when the limit is exceeded.
- * Fail-open when the counter store is unavailable so real users are not blocked.
- *
- * @param string $bucket Logical bucket name (e.g. "rate-pricing").
- */
-if (!function_exists('drade_rate_limit')) {
-    function drade_rate_limit(string $bucket, int $max, int $windowSeconds): bool
-    {
-        $config = drade_config();
-        $dir    = (is_array($config) && isset($config['private_dir']) && is_string($config['private_dir']))
-            ? $config['private_dir'] : '';
-        if ($dir === '' || strpos($dir, 'CHANGE_ME') !== false) {
-            return false; // Not configured: fail closed to block abuse.
-        }
-        $dir = rtrim($dir, '/\\');
-        if (!is_dir($dir) || !is_writable($dir)) {
-            return false; // Store unavailable: fail closed.
-        }
-
-        $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
-        if ($ip === '') {
-            $ip = 'unknown';
-        }
-        $ip = preg_replace('/[^0-9A-Za-z_.:-]/', '_', $ip) ?? 'unknown';
-
-        $key  = preg_replace('/[^A-Za-z0-9._-]/', '_', $bucket) . '-' . $ip;
-        $file = $dir . '/' . $key . '.txt';
-        $now  = time();
-
-        $fh = @fopen($file, 'c+b');
-        if ($fh === false) {
-            return false; // Cannot open store: fail closed.
-        }
-
-        $allowed = false;
-        if (flock($fh, LOCK_EX)) {
-            $raw   = stream_get_contents($fh);
-            $hits  = [];
-            if (is_string($raw) && $raw !== '') {
-                foreach (preg_split('/\s+/', trim($raw)) ?: [] as $ts) {
-                    if ($ts !== '' && ctype_digit($ts) && (int) $ts > ($now - $windowSeconds)) {
-                        $hits[] = (int) $ts;
-                    }
-                }
-            }
-
-            if (count($hits) < $max) {
-                $allowed = true;
-                $hits[]  = $now;
-            }
-
-            ftruncate($fh, 0);
-            rewind($fh);
-            fwrite($fh, implode("\n", array_map('strval', $hits)) . "\n");
-            fflush($fh);
-            flock($fh, LOCK_UN);
-        }
-
-        fclose($fh);
-        return $allowed;
-    }
-}
+require_once __DIR__ . '/../inc/rate-limit.php';
 
 drade_require_method('GET');
 
-if (!drade_rate_limit('rate-pricing', 60, 600)) {
-    drade_json(['ok' => false, 'error' => 'Too many requests. Please try again shortly.'], 429);
-}
+drade_require_rate_limit('rate-pricing', 60, 600);
 
 // ---- Input ------------------------------------------------------------------
 $venues = drade_available_venues();
