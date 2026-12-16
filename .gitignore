@@ -17,6 +17,9 @@ Desktop.ini
 
 # Local QA scratch (not part of the project)
 tmpqa/
+
+# Redesign reference imagery (style reference only; never deployed)
+docs/design-reference/
 node_modules/
 package.json
 package-lock.json

@@ -1,0 +1,2067 @@
+/* Modern hospitality design, shared across the public site. */
+:root {
+  --cream:#faf6ef; --paper:#fffdf8; --ink:#30190f; --ink2:#4f392d;
+  --muted:#70594a; --line:#e5d8ca; --accent:#bd420c;
+  --accent-deep:#963209; --accent-soft:#f4e9da; --ember:#bd420c;
+  --charcoal:#30190f; --charcoal-2:#42291d;
+  --font-head:'Manrope',Arial,sans-serif;
+}
+
+h1,h2,h3 {font-family:var(--font-head);font-weight:750;letter-spacing:-.045em}
+h1 em,h2 em,h3 em {font-style:normal}
+.site-header {background:var(--cream);color:var(--ink);border-bottom:1px solid var(--line);position:relative}
+.site-header :is(.word b,.word span,.header-phone,.desktop-nav>ul>li>a) {color:var(--ink)}
+.site-header .btn,.booking-submit {background:var(--accent);color:#fff}
+.site-header .btn:hover,.booking-submit:hover {background:var(--accent-deep);color:#fff}
+.site-header :focus-visible {outline-color:var(--accent)}
+.site-header .mobile-toggle {background:transparent;color:var(--ink)}
+.site-header .mobile-toggle span {background:currentColor}
+.site-header .mobile-menu:not([hidden]) {background:var(--cream);color:var(--ink)}
+.site-header .mobile-menu a {color:var(--ink)}
+.logo .word b {font-family:var(--font-head);font-weight:800;letter-spacing:-.04em}
+.site-header .logo img {display:block;width:150px;height:64px;max-width:150px;object-fit:contain}
+.site-header .logo .word {display:none}
+.site-header .logo {border:0;padding:0;gap:12px}
+.site-header .logo .word b {font-size:1.4rem;line-height:1.05}
+.site-header .logo .word span {font-size:.6rem;letter-spacing:.23em;margin-top:5px}
+.after-hours-home .hero {display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.25fr);background:var(--cream);color:var(--ink);min-height:0;text-align:left;overflow:hidden}
+.after-hours-home .hero-in {width:auto;max-width:none;margin:0;align-self:center;padding:42px 30px 44px max(36px,calc((100vw - 1180px)/2))}
+.after-hours-home .hero h1 {font-size:clamp(2.7rem,4.6vw,4.9rem);font-family:var(--font-head);font-weight:800;letter-spacing:-.065em;line-height:1.06;animation:none}
+.after-hours-home .hero .lede {color:var(--ink2);font-size:clamp(.95rem,1.3vw,1.15rem);line-height:1.6;margin:22px 0 25px;max-width:40ch}
+.hero-links a {color:var(--accent);font-weight:750;text-underline-offset:8px}
+.hero-links a:hover {color:var(--accent-deep)}
+.hero-room {position:relative;min-width:0}
+.hero-room img,.hero-room .tour-inline {width:100%;height:100%;max-height:470px;min-height:360px;object-fit:cover;object-position:center 42%;border-radius:20px}
+.hero-room {padding:18px 20px 18px 0}
+.hero-room .tour-inline {object-fit:contain;object-position:center;background:#eadfce;height:470px;min-height:0;max-height:none}
+.hero-room .hero-motion-toggle {position:absolute;bottom:36px;left:20px;background:#30190fce;color:#fff;border:1px solid #ffffff80;border-radius:9px;padding:9px 15px}
+.tour-play {position:absolute;bottom:24px;left:24px;display:flex;align-items:center;gap:12px;color:#fff;background:#30190fbf;border:1px solid #ffffff65;padding:10px 15px;font:inherit;font-weight:600;cursor:pointer}
+.tour-play span {display:grid;place-items:center;width:30px;height:30px;background:#fff;color:var(--ink);border-radius:50%;font-size:12px}
+.after-hours-home .book-strip {background:var(--cream);color:var(--ink);padding-inline:26px}
+.after-hours-home .book-strip-in {background:var(--accent-soft);width:min(100%,1180px);padding:22px 24px;margin:0 auto;border-radius:3px}
+.after-hours-home .book-grid {margin:0}
+.after-hours-home .book-grid label {font-weight:500}
+.after-hours-home .book-grid :is(select,input) {background:transparent;color:var(--ink);border:0;border-bottom:1px solid #cfbba7;color-scheme:light;padding:9px 0;font-weight:500}
+.after-hours-home .book-grid .btn-dark,.availability-continue {background:var(--accent);color:#fff}
+.after-hours-home .book-grid .btn-dark:hover {background:var(--accent-deep);color:#fff}
+.after-hours-home h2 {font-size:clamp(1.9rem,3.1vw,2.8rem);line-height:1.13}
+.after-hours-home .section,.after-hours-home .services-in {padding-block:42px}
+.after-hours-home #spaces .sec-head>p {max-width:60ch;margin-top:12px}
+.after-hours-home .space-grid {grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:24px}
+.after-hours-home .space-card,.after-hours-home .space-card:has([data-book="training"]) {display:flex;flex-direction:column;align-items:stretch;gap:18px}
+.after-hours-home .space-card:has([data-book="training"])>a {order:0}
+.after-hours-home .space-card:has([data-book="training"]) {order:-1}
+.after-hours-home .space-card img {aspect-ratio:1.45;height:auto}
+.after-hours-home .space-card h3 {font-size:clamp(1.25rem,1.8vw,1.6rem);font-weight:750;line-height:1.25}
+.after-hours-home .space-card p {line-height:1.65}
+.after-hours-home .services h2 em {color:#ffb58b}
+.after-hours-home .services .sec-head>a {color:#ffb58b}
+.service-list summary {font-family:var(--font-body);font-size:1.2rem;font-weight:600;padding-block:18px}
+.service-list summary::after {border-color:#ffb58b}
+.contact-invite {background:var(--accent-soft)}
+.page-head h1 {font-weight:800}
+.page-photo {border:0}
+.btn,.button {font-weight:700}
+.location-heading h2,.compound-tour h2 {font-size:clamp(1.8rem,3vw,2.7rem)}
+@media(min-width:761px) and (max-height:780px) {
+  .after-hours-home .hero h1 {font-size:clamp(2.5rem,4.2vw,4rem)}
+  .hero-room img,.hero-room .tour-inline {height:360px;min-height:0}
+  .after-hours-home .hero-in {padding-block:28px}
+}
+@media(max-width:760px) {
+  .after-hours-home .hero {grid-template-columns:minmax(0,1fr)}
+  .after-hours-home .hero-in {width:auto;padding:34px 20px;margin:0}
+  .after-hours-home .hero h1 {font-size:clamp(2.6rem,8vw,3.7rem)}
+  .hero-room {padding:0 18px 18px}
+  .hero-room img,.hero-room .tour-inline {height:420px;min-height:0;object-position:center}
+  .hero-room .hero-motion-toggle {left:32px}
+  .after-hours-home .book-strip {padding:16px 18px 0}
+  .after-hours-home .book-strip-in {width:100%;padding:18px}
+  .after-hours-home .space-grid {grid-template-columns:minmax(0,1fr);gap:32px}
+  .after-hours-home .space-card img {aspect-ratio:1.65}
+}
+
+/* Rounded surfaces and comfortable controls across public pages. */
+.btn,.button,.btn-dark,.availability-continue {border-radius:10px}
+.dropdown,.flyout {border-radius:14px}
+.after-hours-home .book-strip-in {border-radius:18px}
+.after-hours-home .book-grid :is(select,input) {border-radius:8px}
+.after-hours-home .space-card {border-radius:18px}
+.after-hours-home .space-card>a,.after-hours-home .space-card img {border-radius:18px}
+.page-photo,.firm-intro img,.compound-tour-video,.location-map {border-radius:18px}
+.info-card,.value-card,.sidebar,.note-box,.contact-form,.lookup-form,.pay-panel {border-radius:16px}
+.contact-form :is(input,select,textarea),.lookup-form input,.booking-form-grid :is(input,select,textarea) {border-radius:9px}
+.booking-dialog,.video-dialog {border-radius:20px}
+.space-option,.social-row a {border-radius:10px}
+
+@media (prefers-reduced-motion:no-preference) {
+  .motion-ready {opacity:0;transform:translateY(16px);transition:opacity .65s ease,transform .65s cubic-bezier(.2,.65,.2,1)}
+  .motion-ready.motion-visible {opacity:1;transform:none}
+  .after-hours-home .space-card>a img {transition:transform .65s ease}
+  .btn,.button,.btn-dark {transition:background-color .2s ease,box-shadow .2s ease}
+}
+
+
+/* Keep the cream hero aligned with the content sections below at wide viewports. */
+.after-hours-home .hero {width:min(calc(100% - 72px),1120px);margin-inline:auto;grid-template-columns:minmax(0,620px) minmax(210px,250px);justify-content:center;gap:clamp(28px,3vw,48px);padding:clamp(24px,3vw,38px) 0;align-items:center}
+.after-hours-home .hero-in {padding:0;margin:0;width:100%;max-width:520px}
+.after-hours-home .hero h1 {font-size:clamp(3rem,4.4vw,4.8rem);line-height:1.08}
+.after-hours-home .hero .lede {margin-inline:0;max-width:48ch}
+.after-hours-home .hero-room {width:100%;max-width:250px;padding:0;justify-self:end;display:flex;flex-direction:column;align-items:center;gap:12px;background:transparent}
+.after-hours-home .hero-room .tour-inline {width:100%;height:auto;aspect-ratio:9/16;min-height:0;max-height:none;background:transparent;object-fit:contain;border-radius:20px}
+.after-hours-home .hero-room .hero-motion-toggle {position:static;align-self:center;background:transparent;color:var(--ink);border:0;border-bottom:1px solid var(--ink);border-radius:0;padding:0 0 3px;font-size:14px}
+.after-hours-home .book-strip-in {width:min(100%,1120px)}
+@media(min-width:761px) and (max-height:800px){.after-hours-home .hero {grid-template-columns:minmax(0,520px) 210px;gap:clamp(24px,3vw,40px)}.after-hours-home .hero h1{font-size:clamp(2.8rem,4.1vw,4.3rem)}}
+@media(max-width:760px){.after-hours-home .hero{width:calc(100% - 40px);grid-template-columns:1fr;gap:28px}.after-hours-home .hero-in{padding:0}.after-hours-home .hero h1{font-size:clamp(2.6rem,9vw,3.6rem)}.after-hours-home .hero-room{justify-self:center;max-width:240px}.after-hours-home .hero-room .tour-inline{height:auto;min-height:0}}
+
+/* ==========================================================================
+   Phase 1 homepage layout — scoped to body.dr-marketing, loaded after site.css.
+   Header, hero, ordered homepage sections, contact split and footer.
+   ========================================================================== */
+
+/* ---------- typography ---------- */
+body.dr-marketing h1,
+body.dr-marketing .dr-hero h1,
+body.dr-marketing .dr-section-head h2,
+body.dr-marketing .dr-audience h2,
+body.dr-marketing .dr-about h2,
+body.dr-marketing .dr-visit h2,
+body.dr-marketing .dr-cta-band h2,
+body.dr-marketing .dr-contact-info h2,
+body.dr-marketing .dr-approach h2{
+  font-family:var(--dr-font-display);
+  font-weight:400;
+  letter-spacing:-.02em;
+}
+body.dr-marketing .dr-hero h1{
+  margin:0;
+  max-width:14ch;
+  font-size:clamp(2.75rem,5.5vw,5.5rem);
+  line-height:1.02;
+  letter-spacing:-.025em;
+  color:var(--dr-white);
+}
+body.dr-marketing .dr-section-head h2,
+body.dr-marketing .dr-about h2,
+body.dr-marketing .dr-visit h2,
+body.dr-marketing .dr-contact-info h2{
+  margin:0;
+  font-size:clamp(2rem,3.5vw,3.25rem);
+  line-height:1.12;
+  color:var(--dr-forest-deep);
+}
+body.dr-marketing .dr-audience h2,
+body.dr-marketing .dr-cta-band h2,
+body.dr-marketing .dr-approach h2{
+  margin:0;
+  font-size:clamp(2rem,3.5vw,3.25rem);
+  line-height:1.12;
+}
+body.dr-marketing .dr-space-card h3,
+body.dr-marketing .dr-service-card h3,
+body.dr-marketing .dr-resource-card h3{
+  margin:0 0 10px;
+  font-family:var(--dr-font-display);
+  font-size:clamp(1.375rem,2vw,1.75rem);
+  font-weight:400;
+  line-height:1.2;
+  letter-spacing:-.01em;
+}
+body.dr-marketing p{
+  margin-top:0;
+}
+
+/* ---------- header ---------- */
+body.dr-marketing .site-header{
+  position:sticky;
+  top:0;
+  z-index:50;
+  background:var(--dr-cream);
+  color:var(--dr-ink);
+  border-bottom:1px solid var(--dr-line);
+  box-shadow:none;
+}
+body.dr-marketing .header-in{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:clamp(12px,2vw,24px);
+  width:100%;
+  max-width:1200px;
+  min-height:88px;
+  margin-inline:auto;
+  padding:14px clamp(20px,4vw,40px);
+}
+body.dr-marketing .logo{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  border:0;
+  padding:0;
+  flex:none;
+}
+body.dr-marketing .logo img{
+  display:block;
+  width:120px;
+  height:auto;
+  max-width:120px;
+  object-fit:contain;
+}
+body.dr-marketing .logo .word{
+  display:none;
+}
+body.dr-marketing .desktop-nav{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+body.dr-marketing .desktop-nav > ul{
+  display:flex;
+  align-items:center;
+  gap:2px;
+  margin:0;
+  padding:0;
+  list-style:none;
+}
+body.dr-marketing .desktop-nav > ul > li > a{
+  display:inline-flex;
+  align-items:center;
+  min-height:44px;
+  padding:10px 10px;
+  color:var(--dr-ink-soft);
+  font-family:var(--dr-font-body);
+  font-size:.88rem;
+  font-weight:600;
+  white-space:nowrap;
+}
+body.dr-marketing .desktop-nav > ul > li > a:hover{
+  color:var(--dr-forest);
+}
+body.dr-marketing .desktop-nav > ul > li > a[aria-current="page"]{
+  color:var(--dr-forest-deep);
+  text-decoration:underline;
+  text-underline-offset:8px;
+  text-decoration-thickness:2px;
+  text-decoration-color:var(--dr-sand);
+}
+body.dr-marketing .desktop-nav .chev{
+  margin-left:5px;
+  color:var(--dr-muted);
+  font-size:.6rem;
+  vertical-align:2px;
+}
+body.dr-marketing .site-header .dropdown{
+  background:var(--dr-paper);
+  border:1px solid var(--dr-line);
+  border-top:3px solid var(--dr-forest);
+  box-shadow:0 16px 36px rgba(22,56,45,.12);
+}
+body.dr-marketing .site-header .dropdown a{
+  color:var(--dr-ink-soft);
+  font-family:var(--dr-font-body);
+  font-size:.9rem;
+  font-weight:500;
+  border-bottom:1px solid var(--dr-line);
+}
+body.dr-marketing .site-header .dropdown a:hover,
+body.dr-marketing .site-header .dropdown a:focus{
+  background:var(--dr-sage);
+  color:var(--dr-forest-deep);
+}
+body.dr-marketing .nav-actions{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  flex:none;
+}
+body.dr-marketing .dr-header-cta{
+  font-size:.88rem;
+  min-height:44px;
+  padding:9px 18px;
+  white-space:nowrap;
+}
+body.dr-marketing .site-header .mobile-toggle{
+  background:transparent;
+  color:var(--dr-forest-deep);
+  border:1px solid var(--dr-line);
+}
+body.dr-marketing .site-header .mobile-toggle span{
+  background:currentColor;
+}
+body.dr-marketing .site-header .mobile-menu:not([hidden]){
+  background:var(--dr-cream);
+  color:var(--dr-ink);
+  border-top:1px solid var(--dr-line);
+  padding:14px clamp(20px,4vw,40px) 22px;
+}
+body.dr-marketing .site-header .mobile-menu a{
+  color:var(--dr-ink);
+  border-bottom:1px solid var(--dr-line);
+  min-height:44px;
+  display:flex;
+  align-items:center;
+  font-weight:600;
+}
+body.dr-marketing .site-header .mobile-menu a[aria-current="page"]{
+  color:var(--dr-forest-deep);
+  text-decoration:underline;
+  text-underline-offset:5px;
+}
+body.dr-marketing .site-header .mobile-menu .dr-btn{
+  margin-top:14px;
+  width:100%;
+}
+
+/* ---------- hero ---------- */
+body.dr-marketing .dr-hero{
+  position:relative;
+  display:flex;
+  align-items:center;
+  min-height:760px;
+  overflow:hidden;
+  background-color:var(--dr-forest-deep);
+  background-image:url("images/outdoor.jpg");
+  background-position:center 42%;
+  background-size:cover;
+  background-repeat:no-repeat;
+  color:var(--dr-white);
+}
+body.dr-marketing .dr-hero::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  background:linear-gradient(90deg,rgba(16,42,42,.86) 0%,rgba(16,42,42,.62) 48%,rgba(16,42,42,.28) 100%);
+}
+body.dr-marketing .dr-hero-inner{
+  position:relative;
+  z-index:2;
+  width:100%;
+  max-width:1200px;
+  margin-inline:auto;
+  padding:150px clamp(20px,4vw,40px) 96px;
+}
+body.dr-marketing .dr-hero .dr-eyebrow{
+  color:var(--dr-sand);
+  font-size:12px;
+  font-weight:700;
+  letter-spacing:.14em;
+}
+body.dr-marketing .dr-hero-lead{
+  max-width:44ch;
+  margin:24px 0 0;
+  color:rgba(242,244,243,.94);
+  font-size:clamp(1rem,1.4vw,1.15rem);
+  line-height:1.65;
+}
+body.dr-marketing .dr-hero-actions{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:16px;
+  margin-top:34px;
+}
+body.dr-marketing .dr-hero-scroll{
+  display:inline-flex;
+  align-items:center;
+  min-height:44px;
+  margin-top:18px;
+  color:rgba(242,244,243,.86);
+  font-size:.85rem;
+  font-weight:600;
+  letter-spacing:.04em;
+  text-decoration:underline;
+  text-underline-offset:6px;
+}
+body.dr-marketing .dr-hero-scroll:hover{
+  color:var(--dr-white);
+}
+
+/* ---------- availability strip ---------- */
+body.dr-marketing .dr-availability{
+  padding:40px 0 0;
+  background:var(--dr-cream);
+}
+body.dr-marketing .dr-availability-card{
+  padding:22px 26px 24px;
+  background:var(--dr-paper);
+  border:1px solid var(--dr-line);
+  border-radius:var(--dr-radius-card);
+  box-shadow:var(--dr-shadow-card);
+}
+body.dr-marketing .dr-availability .book-grid{
+  display:grid;
+  grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,.7fr) auto;
+  gap:14px;
+  align-items:end;
+  margin:0;
+}
+body.dr-marketing .dr-availability .book-grid label{
+  display:block;
+  min-width:0;
+  color:var(--dr-ink-soft);
+  font-family:var(--dr-font-body);
+  font-size:.72rem;
+  font-weight:700;
+  letter-spacing:.08em;
+  line-height:1.4;
+  text-transform:uppercase;
+}
+body.dr-marketing .dr-availability .book-grid :is(select,input){
+  width:100%;
+  min-height:48px;
+  margin-top:7px;
+  padding:10px 12px;
+  border:1px solid var(--dr-control-border);
+  border-radius:var(--dr-radius-control);
+  background:var(--dr-white);
+  color:var(--dr-ink);
+  font-family:var(--dr-font-body);
+  font-size:.95rem;
+  font-weight:500;
+  color-scheme:light;
+}
+body.dr-marketing .dr-availability .book-grid :is(select,input):focus{
+  outline:3px solid var(--dr-focus);
+  outline-offset:1px;
+  border-color:var(--dr-forest);
+}
+body.dr-marketing .dr-availability .book-grid .btn-dark{
+  min-height:48px;
+  padding:10px 22px;
+  border:1px solid var(--dr-forest);
+  border-radius:var(--dr-radius-control);
+  background:var(--dr-forest);
+  color:var(--dr-white);
+  font-family:var(--dr-font-body);
+  font-size:.95rem;
+  font-weight:700;
+  white-space:nowrap;
+}
+body.dr-marketing .dr-availability .book-grid .btn-dark:hover{
+  background:var(--dr-forest-deep);
+  border-color:var(--dr-forest-deep);
+}
+body.dr-marketing .dr-availability .availability-result{
+  color:var(--dr-ink-soft);
+  font-size:.92rem;
+}
+body.dr-marketing .dr-availability .availability-continue{
+  min-height:44px;
+  margin-top:14px;
+  padding:9px 18px;
+  border:1px solid var(--dr-sand);
+  border-radius:var(--dr-radius-pill);
+  background:var(--dr-sand);
+  color:var(--dr-charcoal);
+  font-family:var(--dr-font-body);
+  font-size:.9rem;
+  font-weight:700;
+}
+body.dr-marketing .dr-availability .availability-continue:hover{
+  background:var(--dr-sand-hover);
+  border-color:var(--dr-sand-hover);
+}
+
+/* ---------- shared section rhythm ---------- */
+body.dr-marketing .dr-section{
+  padding-block:clamp(56px,8vw,104px);
+}
+body.dr-marketing .dr-section-head{
+  max-width:740px;
+  margin:0 auto 44px;
+  text-align:center;
+}
+body.dr-marketing .dr-section-head > p:not(.dr-eyebrow){
+  max-width:62ch;
+  margin:18px auto 0;
+  color:var(--dr-muted);
+}
+body.dr-marketing .dr-kicker{
+  margin:0 0 8px;
+  color:var(--dr-forest);
+  font-family:var(--dr-font-body);
+  font-size:.72rem;
+  font-weight:700;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+}
+body.dr-marketing .dr-card-actions{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:14px;
+  margin-top:auto;
+  padding-top:20px;
+}
+
+/* ---------- spaces ---------- */
+body.dr-marketing .dr-space-grid{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:clamp(24px,3vw,32px);
+}
+body.dr-marketing .dr-space-card{
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  background:var(--dr-paper);
+  border:1px solid var(--dr-line);
+  border-radius:var(--dr-radius-card);
+  box-shadow:var(--dr-shadow-card);
+  transition:transform var(--dr-motion-slow),box-shadow var(--dr-motion-slow),border-color var(--dr-motion-slow);
+}
+body.dr-marketing .dr-space-card:hover{
+  transform:translateY(-3px);
+  border-color:var(--dr-sage-strong);
+  box-shadow:0 18px 40px rgba(22,56,45,.1);
+}
+body.dr-marketing .dr-space-media{
+  display:block;
+  overflow:hidden;
+  border-radius:var(--dr-radius-media) var(--dr-radius-media) 0 0;
+}
+body.dr-marketing .dr-space-media img{
+  display:block;
+  width:100%;
+  height:auto;
+  aspect-ratio:4/3;
+  object-fit:cover;
+}
+body.dr-marketing .dr-space-body{
+  display:flex;
+  flex-direction:column;
+  flex:1;
+  padding:24px 24px 28px;
+}
+body.dr-marketing .dr-space-body h3 a{
+  color:var(--dr-forest-deep);
+}
+body.dr-marketing .dr-space-body h3 a:hover{
+  color:var(--dr-forest);
+}
+body.dr-marketing .dr-space-body > p:not(.dr-kicker){
+  margin:0;
+  color:var(--dr-muted);
+}
+
+/* ---------- audience strip ---------- */
+body.dr-marketing .dr-audience{
+  padding-block:clamp(52px,7vw,80px);
+  background:var(--dr-sage);
+  text-align:center;
+}
+body.dr-marketing .dr-audience h2{
+  color:var(--dr-forest-deep);
+}
+body.dr-marketing .dr-chips{
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:12px;
+  margin:28px 0 0;
+  padding:0;
+  list-style:none;
+}
+body.dr-marketing .dr-chips li{
+  display:inline-flex;
+  align-items:center;
+  min-height:44px;
+  padding:10px 18px;
+  border:1px solid var(--dr-sage-strong);
+  border-radius:var(--dr-radius-pill);
+  background:var(--dr-paper);
+  color:var(--dr-forest-deep);
+  font-size:.92rem;
+  font-weight:600;
+}
+
+/* ---------- about collage ---------- */
+body.dr-marketing .dr-about{
+  background:var(--dr-paper);
+}
+body.dr-marketing .dr-about-grid{
+  display:grid;
+  grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);
+  gap:clamp(32px,6vw,72px);
+  align-items:center;
+}
+body.dr-marketing .dr-about-media{
+  position:relative;
+  padding:0 36px 40px 0;
+}
+body.dr-marketing .dr-about-media::before{
+  content:"";
+  position:absolute;
+  right:12px;
+  bottom:8px;
+  width:140px;
+  height:140px;
+  border-radius:var(--dr-radius-card);
+  background:url("images/patterns/drade-grid.svg") repeat;
+  opacity:.9;
+}
+body.dr-marketing .dr-about-main{
+  position:relative;
+  z-index:1;
+  display:block;
+  width:100%;
+  height:auto;
+  aspect-ratio:4/3;
+  object-fit:cover;
+  border-radius:var(--dr-radius-media);
+}
+body.dr-marketing .dr-about-copy h2{
+  margin:0 0 18px;
+}
+body.dr-marketing .dr-about-copy p{
+  color:var(--dr-ink-soft);
+}
+body.dr-marketing .dr-about-copy .dr-links{
+  margin-top:26px;
+}
+
+/* ---------- advisory ---------- */
+body.dr-marketing .dr-service-grid{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:clamp(24px,3vw,32px);
+}
+body.dr-marketing .dr-service-card{
+  display:flex;
+  flex-direction:column;
+  padding:28px;
+  background:var(--dr-paper);
+  border:1px solid var(--dr-line);
+  border-radius:var(--dr-radius-card);
+  box-shadow:var(--dr-shadow-card);
+  transition:transform var(--dr-motion-slow),box-shadow var(--dr-motion-slow),border-color var(--dr-motion-slow);
+}
+body.dr-marketing .dr-service-card:hover{
+  transform:translateY(-3px);
+  border-color:var(--dr-sage-strong);
+  box-shadow:0 18px 40px rgba(22,56,45,.1);
+}
+body.dr-marketing .dr-service-top{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  margin-bottom:20px;
+}
+body.dr-marketing .dr-icon{
+  display:grid;
+  place-items:center;
+  width:46px;
+  height:46px;
+  border-radius:50%;
+  background:var(--dr-sage);
+  color:var(--dr-forest);
+}
+body.dr-marketing .dr-icon svg{
+  display:block;
+  width:24px;
+  height:24px;
+}
+body.dr-marketing .dr-card-num{
+  color:var(--dr-muted);
+  font-family:var(--dr-font-body);
+  font-size:.8rem;
+  font-weight:700;
+  letter-spacing:.08em;
+}
+body.dr-marketing .dr-service-card h3 a{
+  color:var(--dr-forest-deep);
+}
+body.dr-marketing .dr-service-card h3 a:hover{
+  color:var(--dr-forest);
+}
+body.dr-marketing .dr-service-card > p{
+  margin:0 0 22px;
+  color:var(--dr-muted);
+}
+body.dr-marketing .dr-service-card .dr-pill--outline{
+  align-self:flex-start;
+  margin-top:auto;
+}
+
+/* ---------- values ---------- */
+body.dr-marketing .dr-values{
+  padding-top:0;
+}
+body.dr-marketing .dr-values-grid{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:clamp(24px,3vw,32px);
+}
+body.dr-marketing .dr-value-card{
+  padding:30px 28px;
+  background:var(--dr-sage);
+  border-left:3px solid var(--dr-sand);
+  border-radius:var(--dr-radius-card);
+}
+body.dr-marketing .dr-value-card h3{
+  margin:0 0 10px;
+  color:var(--dr-forest-deep);
+  font-family:var(--dr-font-body);
+  font-size:1.15rem;
+  font-weight:700;
+  line-height:1.3;
+}
+body.dr-marketing .dr-value-card p{
+  margin:0;
+  color:var(--dr-ink-soft);
+}
+
+/* ---------- approach band ---------- */
+body.dr-marketing .dr-approach{
+  padding-block:clamp(64px,9vw,104px);
+  background:var(--dr-charcoal);
+  color:var(--dr-cream);
+}
+body.dr-marketing .dr-approach .dr-eyebrow{
+  color:var(--dr-sand);
+}
+body.dr-marketing .dr-approach h2{
+  max-width:26ch;
+  color:var(--dr-cream);
+}
+body.dr-marketing .dr-approach-grid{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:clamp(24px,4vw,40px);
+  margin-top:48px;
+}
+body.dr-marketing .dr-approach-grid > div{
+  padding-top:22px;
+  border-top:1px solid rgba(242,244,243,.24);
+}
+body.dr-marketing .dr-approach-label{
+  margin:0 0 12px;
+  color:var(--dr-sand);
+  font-family:var(--dr-font-body);
+  font-size:.78rem;
+  font-weight:700;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+}
+body.dr-marketing .dr-approach-statement{
+  margin:0;
+  color:var(--dr-cream);
+  font-family:var(--dr-font-display);
+  font-size:clamp(1.35rem,2vw,1.7rem);
+  font-weight:400;
+  line-height:1.35;
+  letter-spacing:-.01em;
+}
+
+/* ---------- resources ---------- */
+body.dr-marketing .dr-resource-grid{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:clamp(24px,3vw,32px);
+}
+body.dr-marketing .dr-resource-card{
+  display:flex;
+  flex-direction:column;
+  padding:32px 28px;
+  background:var(--dr-paper);
+  border:1px solid var(--dr-line);
+  border-radius:var(--dr-radius-card);
+  box-shadow:var(--dr-shadow-card);
+}
+body.dr-marketing .dr-resource-card img{
+  display:block;
+  width:80px;
+  height:80px;
+  margin-bottom:22px;
+}
+body.dr-marketing .dr-resource-card h3 a{
+  color:var(--dr-forest-deep);
+}
+body.dr-marketing .dr-resource-card h3 a:hover{
+  color:var(--dr-forest);
+}
+body.dr-marketing .dr-resource-card > p{
+  margin:0 0 20px;
+  color:var(--dr-muted);
+}
+body.dr-marketing .dr-resource-card .dr-textlink{
+  margin-top:auto;
+}
+
+/* ---------- visit / film ---------- */
+body.dr-marketing .dr-visit{
+  padding-block:clamp(56px,8vw,96px);
+  background:var(--dr-sage);
+}
+body.dr-marketing .dr-visit-grid{
+  display:grid;
+  grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);
+  gap:clamp(32px,5vw,64px);
+  align-items:center;
+}
+body.dr-marketing .dr-visit-media img{
+  display:block;
+  width:100%;
+  height:auto;
+  aspect-ratio:16/10;
+  object-fit:cover;
+  border-radius:var(--dr-radius-media);
+}
+body.dr-marketing .dr-visit-copy h2{
+  color:var(--dr-forest-deep);
+}
+body.dr-marketing .dr-visit-copy > p{
+  color:var(--dr-ink-soft);
+}
+
+/* ---------- dark CTA ---------- */
+body.dr-marketing .dr-cta-band{
+  padding-block:clamp(56px,8vw,88px);
+  background:var(--dr-forest);
+  color:var(--dr-cream);
+}
+body.dr-marketing .dr-cta-band h2{
+  max-width:24ch;
+  color:var(--dr-white);
+}
+body.dr-marketing .dr-cta-band > .dr-container > p{
+  max-width:58ch;
+  margin:18px 0 0;
+  color:rgba(242,244,243,.86);
+}
+
+/* ---------- contact invitation ---------- */
+body.dr-marketing .dr-contact{
+  background:var(--dr-paper);
+}
+body.dr-marketing .dr-contact-grid{
+  display:grid;
+  grid-template-columns:minmax(0,2fr) minmax(0,3fr);
+  gap:clamp(32px,5vw,64px);
+  align-items:start;
+}
+body.dr-marketing .dr-contact-info h2{
+  margin-bottom:18px;
+}
+body.dr-marketing .dr-contact-info p{
+  color:var(--dr-ink-soft);
+}
+body.dr-marketing .dr-contact-info address{
+  font-style:normal;
+  color:var(--dr-ink-soft);
+  line-height:1.8;
+}
+body.dr-marketing .dr-contact-info a{
+  color:var(--dr-forest-deep);
+  font-weight:600;
+  text-decoration:underline;
+  text-underline-offset:4px;
+}
+body.dr-marketing .dr-contact-info a:hover{
+  color:var(--dr-forest);
+}
+body.dr-marketing .dr-contact-info .dr-links{
+  margin-top:24px;
+}
+body.dr-marketing .contact-form{
+  margin:0;
+  padding:32px;
+  background:var(--dr-white);
+  border:1px solid var(--dr-line);
+  border-radius:var(--dr-radius-card);
+  box-shadow:var(--dr-shadow-card);
+}
+body.dr-marketing .contact-form .form-heading span{
+  color:var(--dr-forest);
+  font-family:var(--dr-font-body);
+  font-size:.72rem;
+  font-weight:700;
+  letter-spacing:.14em;
+}
+body.dr-marketing .contact-form .form-heading h3{
+  margin:8px 0 20px;
+  color:var(--dr-forest-deep);
+  font-family:var(--dr-font-body);
+  font-size:1.3rem;
+  font-weight:700;
+  line-height:1.3;
+}
+body.dr-marketing .contact-form label{
+  color:var(--dr-ink-soft);
+  font-family:var(--dr-font-body);
+  font-size:.84rem;
+  font-weight:600;
+}
+body.dr-marketing .contact-form :is(input,select,textarea){
+  min-height:48px;
+  margin-top:7px;
+  padding:11px 13px;
+  border:1px solid var(--dr-control-border);
+  border-radius:var(--dr-radius-control);
+  background:var(--dr-white);
+  color:var(--dr-ink);
+  font-family:var(--dr-font-body);
+  font-size:.95rem;
+  line-height:1.5;
+}
+body.dr-marketing .contact-form textarea{
+  min-height:140px;
+  resize:vertical;
+}
+body.dr-marketing .contact-form :is(input,select,textarea):focus{
+  outline:3px solid var(--dr-focus);
+  outline-offset:1px;
+  border-color:var(--dr-forest);
+}
+body.dr-marketing .contact-form .privacy-note{
+  color:var(--dr-muted);
+  font-size:.82rem;
+}
+body.dr-marketing .contact-form .submit-button{
+  width:100%;
+  min-height:50px;
+  padding:12px 22px;
+  border:1px solid var(--dr-sand);
+  border-radius:var(--dr-radius-control);
+  background:var(--dr-sand);
+  color:var(--dr-charcoal);
+  font-family:var(--dr-font-body);
+  font-size:.95rem;
+  font-weight:700;
+  justify-content:center;
+}
+body.dr-marketing .contact-form .submit-button:hover{
+  background:var(--dr-sand-hover);
+  border-color:var(--dr-sand-hover);
+  color:var(--dr-charcoal);
+}
+body.dr-marketing .contact-form .form-feedback.error{
+  color:var(--dr-error);
+}
+body.dr-marketing .contact-form .form-feedback.success{
+  color:var(--dr-ok);
+}
+
+/* ---------- footer ---------- */
+body.dr-marketing footer.dr-footer{
+  margin-top:0;
+  background:var(--dr-charcoal);
+  color:rgba(242,244,243,.82);
+}
+body.dr-marketing .dr-footer-grid{
+  display:grid;
+  grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr);
+  gap:clamp(28px,4vw,56px);
+  padding-block:clamp(48px,6vw,72px) 44px;
+}
+body.dr-marketing .dr-footer-brand .logo{
+  display:inline-flex;
+  margin-bottom:18px;
+}
+body.dr-marketing .dr-footer-logo{
+  display:block;
+  width:120px;
+  height:auto;
+  filter:brightness(0) invert(1);
+  opacity:.95;
+}
+body.dr-marketing .dr-footer p,
+body.dr-marketing .dr-footer address{
+  margin:0 0 12px;
+  color:rgba(242,244,243,.78);
+  font-style:normal;
+  font-size:.92rem;
+  line-height:1.7;
+}
+body.dr-marketing .dr-footer a{
+  color:rgba(242,244,243,.82);
+  text-decoration:none;
+}
+body.dr-marketing .dr-footer a:hover{
+  color:var(--dr-white);
+  text-decoration:underline;
+  text-underline-offset:4px;
+}
+body.dr-marketing .dr-footer h4{
+  margin:0 0 14px;
+  color:var(--dr-white);
+  font-family:var(--dr-font-body);
+  font-size:.8rem;
+  font-weight:700;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+}
+body.dr-marketing .dr-footer ul{
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  margin:0;
+  padding:0;
+  list-style:none;
+}
+body.dr-marketing .dr-footer li a,
+body.dr-marketing .dr-footer .dr-footer-cta{
+  display:inline-flex;
+  align-items:center;
+  min-height:44px;
+  padding:7px 0;
+  color:rgba(242,244,243,.82);
+  font-family:var(--dr-font-body);
+  font-size:.92rem;
+  font-weight:500;
+  line-height:1.5;
+  text-align:left;
+}
+body.dr-marketing .dr-footer li a:hover{
+  color:var(--dr-white);
+}
+body.dr-marketing .dr-footer .dr-footer-cta{
+  margin-top:10px;
+  padding:9px 18px;
+  min-height:44px;
+  border:1px solid var(--dr-sand);
+  border-radius:var(--dr-radius-pill);
+  background:var(--dr-sand);
+  color:var(--dr-charcoal);
+  font-weight:700;
+}
+body.dr-marketing .dr-footer .dr-footer-cta:hover{
+  background:var(--dr-sand-hover);
+  border-color:var(--dr-sand-hover);
+  color:var(--dr-charcoal);
+  text-decoration:none;
+}
+body.dr-marketing .dr-legal{
+  border-top:1px solid rgba(242,244,243,.16);
+}
+body.dr-marketing .dr-legal > .dr-container{
+  padding-block:18px;
+  color:rgba(242,244,243,.62);
+  font-size:.84rem;
+}
+
+/* ---------- dialogs on the marketing page ---------- */
+body.dr-marketing .booking-dialog,
+body.dr-marketing .video-dialog{
+  border-radius:20px;
+  box-shadow:var(--dr-shadow-dialog);
+}
+
+/* ---------- responsive ---------- */
+@media (max-width:1000px){
+  body.dr-marketing .dr-space-grid,
+  body.dr-marketing .dr-service-grid,
+  body.dr-marketing .dr-resource-grid,
+  body.dr-marketing .dr-values-grid{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  body.dr-marketing .dr-footer-grid{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+}
+@media (max-width:1180px){
+  body.dr-marketing .desktop-nav{
+    display:none;
+  }
+  body.dr-marketing .mobile-toggle{
+    display:flex;
+  }
+}
+@media (max-width:860px){
+  body.dr-marketing .dr-hero{
+    min-height:560px;
+  }
+  body.dr-marketing .dr-hero-inner{
+    padding:72px clamp(20px,5vw,32px) 88px;
+  }
+  body.dr-marketing .dr-about-grid,
+  body.dr-marketing .dr-visit-grid{
+    grid-template-columns:minmax(0,1fr);
+  }
+  body.dr-marketing .dr-about-media{
+    max-width:620px;
+  }
+  body.dr-marketing .dr-approach-grid{
+    grid-template-columns:minmax(0,1fr);
+    gap:24px;
+  }
+  body.dr-marketing .dr-contact-grid{
+    grid-template-columns:minmax(0,1fr);
+  }
+}
+@media (max-width:720px){
+  body.dr-marketing .dr-availability .book-grid{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  body.dr-marketing .dr-availability .book-grid > :is(label:first-child,.btn-dark){
+    grid-column:1/-1;
+  }
+  body.dr-marketing .dr-space-grid,
+  body.dr-marketing .dr-service-grid,
+  body.dr-marketing .dr-resource-grid,
+  body.dr-marketing .dr-values-grid,
+  body.dr-marketing .dr-footer-grid{
+    grid-template-columns:minmax(0,1fr);
+  }
+  body.dr-marketing .dr-hero-actions{
+    flex-direction:column;
+    align-items:stretch;
+    gap:12px;
+    max-width:360px;
+  }
+  body.dr-marketing .dr-hero-actions .dr-pill{
+    width:100%;
+  }
+  body.dr-marketing .dr-section-head{
+    margin-bottom:32px;
+  }
+  body.dr-marketing .dr-about-media{
+    padding:0 26px 34px 0;
+  }
+  body.dr-marketing .dr-about-media::before{
+    width:100px;
+    height:100px;
+  }
+  body.dr-marketing .dr-contact-form,
+  body.dr-marketing .contact-form{
+    padding:24px 20px;
+  }
+}
+@media (max-width:560px){
+  body.dr-marketing .header-in{
+    min-height:72px;
+    padding-block:12px;
+  }
+  body.dr-marketing .logo img{
+    height:44px;
+    width:auto;
+    max-width:110px;
+    object-fit:contain;
+  }
+  body.dr-marketing .dr-header-cta{
+    padding:9px 12px;
+    font-size:.82rem;
+  }
+  body.dr-marketing .dr-header-cta span{
+    display:none;
+  }
+  body.dr-marketing .dr-hero{
+    min-height:560px;
+  }
+  body.dr-marketing .dr-hero-inner{
+    padding:64px 20px 72px;
+  }
+}
+@media (max-width:380px){
+  body.dr-marketing .logo img{
+    height:38px;
+    width:auto;
+    max-width:92px;
+    object-fit:contain;
+  }
+  body.dr-marketing .dr-header-cta{
+    font-size:.78rem;
+    padding:8px 10px;
+  }
+  body.dr-marketing .dr-options,
+  body.dr-marketing .dr-availability-card{
+    padding-inline:18px;
+  }
+}
+@media (prefers-reduced-motion:reduce){
+  body.dr-marketing .dr-space-card,
+  body.dr-marketing .dr-service-card,
+  body.dr-marketing .dr-space-media img,
+  body.dr-marketing .dr-hero,
+  body.dr-marketing .dr-hero-actions .dr-pill{
+    transition:none;
+  }
+  body.dr-marketing .dr-space-card:hover,
+  body.dr-marketing .dr-service-card:hover{
+    transform:none;
+  }
+}
+
+/* ==========================================================================
+   Reference-faithful layout pass (KOO Partners rhythm)
+   Transparent header over the hero, deep-slate primary action, borderless
+   warm-grey service cards and larger editorial section spacing.
+   ========================================================================== */
+
+/* Transparent header sitting on the hero */
+body.dr-marketing .site-header.dr-header--overlay{
+  position:absolute;
+  top:0;
+  left:0;
+  right:0;
+  z-index:60;
+  background:transparent;
+  border-bottom:1px solid rgba(242,244,243,.22);
+  box-shadow:none;
+  color:var(--dr-white);
+}
+body.dr-marketing .dr-header--overlay .header-in{
+  padding-block:14px;
+}
+body.dr-marketing .dr-header--overlay .logo img{
+  display:block;
+  width:auto;
+  height:60px;
+  max-width:170px;
+  object-fit:contain;
+}
+body.dr-marketing .dr-header--overlay .logo .word{
+  display:none;
+}
+body.dr-marketing .dr-header--overlay .desktop-nav > ul > li > a{
+  padding:12px 14px;
+  color:rgba(255,253,248,.92);
+  font-size:.72rem;
+  letter-spacing:.13em;
+  text-transform:uppercase;
+}
+body.dr-marketing .dr-header--overlay .desktop-nav > ul > li > a:hover{
+  color:var(--dr-sand);
+}
+body.dr-marketing .dr-header--overlay .desktop-nav .chev{
+  color:var(--dr-sand);
+}
+body.dr-marketing .dr-header--overlay .dr-header-cta{
+  background:var(--dr-sand);
+  border-color:var(--dr-sand);
+  color:var(--dr-charcoal);
+}
+body.dr-marketing .dr-header--overlay .mobile-toggle{
+  color:var(--dr-white);
+}
+body.dr-marketing .dr-header--overlay .mobile-toggle span{
+  background:currentColor;
+}
+
+/* Primary hero action: deep slate with cream text (KOO-style) */
+.dr-marketing .dr-pill--primary{
+  background:var(--dr-forest-deep);
+  border:1px solid rgba(242,244,243,.38);
+  color:var(--dr-white);
+}
+.dr-marketing .dr-pill--primary:hover{
+  background:#0e2b2b;
+  border-color:var(--dr-white);
+  color:var(--dr-white);
+  transform:translateY(-3px);
+}
+
+/* Borderless warm-grey service cards, no numbering */
+body.dr-marketing .dr-service-card{
+  padding:32px;
+  border:0;
+  border-radius:4px;
+  background:#F4F2EE;
+  box-shadow:none;
+}
+body.dr-marketing .dr-service-card:hover{
+  transform:none;
+  box-shadow:none;
+}
+body.dr-marketing .dr-service-card .dr-card-num{
+  display:none;
+}
+body.dr-marketing .dr-service-top{
+  justify-content:flex-start;
+}
+body.dr-marketing .dr-icon{
+  width:56px;
+  height:56px;
+  background:#DDE7E4;
+}
+
+/* Larger editorial rhythm */
+body.dr-marketing .dr-section{
+  padding-block:104px;
+}
+body.dr-marketing .dr-audience{
+  padding-block:72px;
+}
+body.dr-marketing .dr-approach{
+  padding-block:96px;
+}
+
+@media (max-width:860px){
+  body.dr-marketing .dr-hero{
+    min-height:620px;
+  }
+  body.dr-marketing .dr-hero-inner{
+    padding-top:132px;
+  }
+  body.dr-marketing .dr-section{
+    padding-block:72px;
+  }
+  body.dr-marketing .dr-approach{
+    padding-block:72px;
+  }
+}
+@media (max-width:560px){
+  body.dr-marketing .dr-hero-inner{
+    padding-top:116px;
+  }
+  body.dr-marketing .dr-service-card{
+    padding:24px;
+  }
+  body.dr-marketing .dr-section{
+    padding-block:56px;
+  }
+  body.dr-marketing .dr-approach{
+    padding-block:56px;
+  }
+}
+@media (prefers-reduced-motion:reduce){
+  body.dr-marketing .dr-pill--primary:hover{
+    transform:none;
+  }
+}
+
+/* ==========================================================================
+   Phase 2 inner-page styles — scoped to body.dr-marketing.
+   Editorial intro band, readable prose, route chooser and film rows.
+   Legacy rules above are untouched.
+   ========================================================================== */
+
+/* ---------- inner-page intro band ---------- */
+body.dr-marketing .dr-page-intro{
+  position:relative;
+  padding-block:clamp(64px,9vw,120px) clamp(48px,7vw,88px);
+  background:var(--dr-forest-deep);
+  color:var(--dr-cream);
+  border-bottom:1px solid rgba(242,244,243,.18);
+}
+body.dr-marketing .dr-page-intro .dr-eyebrow{
+  color:var(--dr-sand);
+}
+body.dr-marketing .dr-page-intro h1{
+  max-width:20ch;
+  margin:0;
+  color:var(--dr-white);
+  font-family:var(--dr-font-display);
+  font-size:clamp(2.5rem,5.2vw,4.5rem);
+  font-weight:400;
+  line-height:1.04;
+  letter-spacing:-.02em;
+}
+body.dr-marketing .dr-page-intro .dr-intro-lead{
+  max-width:58ch;
+  margin:22px 0 0;
+  color:rgba(242,244,243,.9);
+  font-size:clamp(1rem,1.35vw,1.15rem);
+  line-height:1.65;
+}
+
+/* ---------- readable body copy ---------- */
+body.dr-marketing .dr-prose{
+  max-width:65ch;
+  margin-inline:auto;
+  color:var(--dr-ink-soft);
+}
+body.dr-marketing .dr-about-grid .dr-prose{
+  max-width:none;
+  margin-inline:0;
+}
+body.dr-marketing .dr-prose p{
+  margin:0 0 18px;
+}
+body.dr-marketing .dr-prose p:last-child{
+  margin-bottom:0;
+}
+body.dr-marketing .dr-prose strong{
+  color:var(--dr-forest-deep);
+}
+
+/* ---------- two-route chooser ---------- */
+body.dr-marketing .dr-routes{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:clamp(24px,3vw,32px);
+}
+body.dr-marketing .dr-route{
+  display:flex;
+  flex-direction:column;
+  padding:clamp(28px,4vw,40px);
+  background:var(--dr-paper);
+  border:1px solid var(--dr-line);
+  border-radius:var(--dr-radius-card);
+  box-shadow:var(--dr-shadow-card);
+  color:var(--dr-ink);
+  text-decoration:none;
+  transition:border-color var(--dr-motion-slow),box-shadow var(--dr-motion-slow),transform var(--dr-motion-slow);
+}
+body.dr-marketing .dr-route:hover{
+  border-color:var(--dr-sage-strong);
+  box-shadow:0 18px 40px rgba(22,56,45,.1);
+  transform:translateY(-3px);
+}
+body.dr-marketing .dr-route h3{
+  margin:0 0 10px;
+  color:var(--dr-forest-deep);
+  font-family:var(--dr-font-display);
+  font-size:clamp(1.6rem,2.4vw,2.15rem);
+  font-weight:400;
+  line-height:1.15;
+  letter-spacing:-.01em;
+}
+body.dr-marketing .dr-route p{
+  margin:0 0 22px;
+  color:var(--dr-muted);
+}
+body.dr-marketing .dr-route .dr-textlink{
+  margin-top:auto;
+}
+
+/* ---------- service card kicker + inline links ---------- */
+body.dr-marketing .dr-service-card > .dr-kicker{
+  margin:0 0 8px;
+  color:var(--dr-forest);
+  font-size:.72rem;
+  font-weight:700;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+}
+body.dr-marketing .dr-service-card .dr-links{
+  margin-top:16px;
+}
+
+/* ---------- numbered value panels ---------- */
+body.dr-marketing .dr-value-card .dr-card-num{
+  display:block;
+  margin-bottom:10px;
+  color:var(--dr-forest);
+  font-size:.78rem;
+  letter-spacing:.14em;
+}
+
+/* ---------- film / tour rows ---------- */
+body.dr-marketing .dr-film-grid{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);
+  gap:clamp(28px,5vw,56px);
+  align-items:start;
+}
+body.dr-marketing .dr-film-copy h3{
+  margin:0 0 12px;
+  color:var(--dr-forest-deep);
+  font-family:var(--dr-font-display);
+  font-size:clamp(1.5rem,2.3vw,2rem);
+  font-weight:400;
+  line-height:1.2;
+  letter-spacing:-.01em;
+}
+body.dr-marketing .dr-film-copy p{
+  color:var(--dr-ink-soft);
+}
+body.dr-marketing .dr-film-video{
+  display:block;
+  width:100%;
+  height:auto;
+  aspect-ratio:16/10;
+  object-fit:cover;
+  background:var(--dr-charcoal);
+  border-radius:var(--dr-radius-media);
+}
+body.dr-marketing .dr-film-copy .dr-film-video{
+  margin-bottom:18px;
+}
+
+/* ---------- anchor offset under the sticky header ---------- */
+body.dr-marketing main :is(section,article)[id]{
+  scroll-margin-top:104px;
+}
+
+@media (max-width:860px){
+  body.dr-marketing .dr-routes{
+    grid-template-columns:minmax(0,1fr);
+  }
+  body.dr-marketing .dr-film-grid{
+    grid-template-columns:minmax(0,1fr);
+  }
+}
+
+/* ==========================================================================
+   Phase 2B inner-page styles — scoped to body.dr-marketing.
+   Tax Center anchor index and panels, Client Center support layout,
+   Contact method blocks and the portrait arrival image.
+   Legacy rules above are untouched.
+   ========================================================================== */
+
+/* ---------- header logo polish (homepage overlay hides the image) ---------- */
+body.dr-marketing .site-header .logo img{height:60px;width:auto;max-width:170px;object-fit:contain}
+
+/* ---------- intro lead outside the dark band ---------- */
+body.dr-marketing .dr-intro-lead{
+  max-width:60ch;
+  color:var(--dr-muted);
+  font-size:clamp(1.05rem,1.35vw,1.2rem);
+  line-height:1.65;
+}
+
+/* ---------- Tax Center anchor index ---------- */
+body.dr-marketing .dr-anchor-index{
+  padding-block:0;
+  background:var(--dr-cream);
+  border-bottom:1px solid var(--dr-line);
+}
+body.dr-marketing .dr-anchor-list{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin:0;
+  padding:18px 0;
+  list-style:none;
+}
+body.dr-marketing .dr-anchor-list a{
+  display:inline-flex;
+  align-items:center;
+  min-height:44px;
+  padding:8px 18px;
+  border:1px solid var(--dr-line);
+  border-radius:var(--dr-radius-pill);
+  background:var(--dr-paper);
+  color:var(--dr-forest-deep);
+  font-family:var(--dr-font-body);
+  font-size:.88rem;
+  font-weight:600;
+  text-decoration:none;
+  transition:border-color var(--dr-motion),background-color var(--dr-motion),color var(--dr-motion);
+}
+body.dr-marketing .dr-anchor-list a:hover{
+  border-color:var(--dr-sage-strong);
+  background:var(--dr-sage);
+  color:var(--dr-forest-deep);
+}
+body.dr-marketing .dr-anchor-list a:focus-visible{
+  outline:3px solid var(--dr-focus);
+  outline-offset:2px;
+}
+
+/* ---------- shared paper panel ---------- */
+body.dr-marketing .dr-panel{
+  padding:clamp(24px,4vw,40px);
+  background:var(--dr-paper);
+  border:1px solid var(--dr-line);
+  border-radius:var(--dr-radius-card);
+  box-shadow:var(--dr-shadow-card);
+}
+body.dr-marketing .dr-panel > p{
+  margin:0 0 20px;
+  color:var(--dr-ink-soft);
+}
+body.dr-marketing .dr-panel > p:last-child{
+  margin-bottom:0;
+}
+body.dr-marketing .dr-panel .dr-links{
+  margin-top:0;
+}
+
+/* ---------- Tax Center official sources ---------- */
+body.dr-marketing .dr-official-panel{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:24px;
+  padding:clamp(24px,4vw,40px);
+  background:var(--dr-sage);
+  border:1px solid var(--dr-sage-strong);
+  border-radius:var(--dr-radius-card);
+}
+body.dr-marketing .dr-official-panel > div{
+  max-width:62ch;
+}
+body.dr-marketing .dr-official-panel p{
+  margin:0 0 14px;
+  color:var(--dr-ink-soft);
+}
+body.dr-marketing .dr-official-panel p:last-child{
+  margin-bottom:0;
+}
+body.dr-marketing .dr-disclaimer{
+  margin:0;
+  color:var(--dr-muted);
+  font-size:.9rem;
+  line-height:1.6;
+}
+body.dr-marketing .dr-disclaimer a{
+  color:var(--dr-forest-deep);
+  font-weight:600;
+  text-decoration:underline;
+  text-underline-offset:3px;
+}
+
+/* ---------- Client Center support panel ---------- */
+body.dr-marketing .dr-support-panel{
+  display:grid;
+  grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);
+  gap:clamp(24px,4vw,48px);
+  align-items:start;
+}
+body.dr-marketing .dr-support-form{
+  max-width:none;
+  background:var(--dr-white);
+  border:1px solid var(--dr-line);
+  box-shadow:var(--dr-shadow-card);
+}
+body.dr-marketing .dr-support-form .btn{
+  background:var(--dr-forest);
+  color:var(--dr-white);
+  border-radius:var(--dr-radius-control);
+}
+body.dr-marketing .dr-support-form .btn:hover{
+  background:var(--dr-forest-deep);
+  color:var(--dr-white);
+}
+body.dr-marketing .dr-support-form input:focus{
+  outline:2px solid var(--dr-focus);
+  border-color:var(--dr-forest);
+}
+body.dr-marketing .dr-support-form .fine a{
+  color:var(--dr-forest-deep);
+}
+body.dr-marketing .dr-soon-note{
+  margin:0 0 18px;
+  padding:14px 16px;
+  border-left:3px solid var(--dr-sand);
+  background:var(--dr-sage);
+  border-radius:var(--dr-radius-control);
+  color:var(--dr-ink-soft);
+  font-size:.92rem;
+  line-height:1.6;
+}
+body.dr-marketing .dr-soon-note strong{
+  color:var(--dr-forest-deep);
+}
+body.dr-marketing .dr-support-copy h3{
+  margin:0 0 12px;
+  color:var(--dr-forest-deep);
+  font-family:var(--dr-font-display);
+  font-size:clamp(1.4rem,2vw,1.8rem);
+  font-weight:400;
+  line-height:1.2;
+  letter-spacing:-.01em;
+}
+body.dr-marketing .dr-support-copy p{
+  margin:0 0 18px;
+  color:var(--dr-ink-soft);
+}
+body.dr-marketing .dr-support-copy .dr-links{
+  margin-top:20px;
+}
+
+/* ---------- Contact method blocks ---------- */
+body.dr-marketing .dr-contact-methods{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:12px;
+}
+body.dr-marketing .dr-contact-block{
+  padding:20px;
+  background:var(--dr-paper);
+  border:1px solid var(--dr-line);
+  border-radius:var(--dr-radius-card);
+}
+body.dr-marketing .dr-contact-block .dr-kicker{
+  margin-bottom:8px;
+}
+body.dr-marketing .dr-contact-block address{
+  font-style:normal;
+  color:var(--dr-ink-soft);
+  line-height:1.7;
+}
+body.dr-marketing .dr-contact-block a{
+  color:var(--dr-forest-deep);
+  font-weight:600;
+  text-decoration:underline;
+  text-underline-offset:3px;
+  overflow-wrap:break-word;
+}
+body.dr-marketing .dr-contact-block a:hover{
+  color:var(--dr-forest);
+}
+body.dr-marketing .dr-contact-block p:not(.dr-kicker){
+  margin:0;
+  color:var(--dr-ink-soft);
+  font-weight:600;
+}
+body.dr-marketing .dr-contact-block .dr-textlink{
+  display:inline-flex;
+  margin-top:10px;
+  padding-bottom:2px;
+  border-bottom:1px solid var(--dr-sand);
+  text-decoration:none;
+}
+body.dr-marketing .dr-contact-social{
+  margin-top:22px;
+}
+
+/* ---------- portrait arrival image and location ---------- */
+body.dr-marketing .dr-location{
+  padding-block:clamp(56px,8vw,96px);
+  background:var(--dr-sage);
+}
+body.dr-marketing .dr-arrival{
+  display:grid;
+  grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr);
+  gap:clamp(28px,5vw,56px);
+  align-items:center;
+}
+body.dr-marketing .dr-arrival-photo{
+  max-width:320px;
+  margin:0;
+}
+body.dr-marketing .dr-arrival-photo img{
+  display:block;
+  width:100%;
+  max-width:320px;
+  height:auto;
+  aspect-ratio:9/16;
+  object-fit:cover;
+  border-radius:var(--dr-radius-media);
+  box-shadow:var(--dr-shadow-card);
+}
+body.dr-marketing .dr-arrival-copy h2{
+  margin:0 0 14px;
+  color:var(--dr-forest-deep);
+  font-family:var(--dr-font-display);
+  font-size:clamp(2rem,3.5vw,3.25rem);
+  font-weight:400;
+  line-height:1.1;
+  letter-spacing:-.02em;
+}
+body.dr-marketing .dr-arrival-copy p{
+  color:var(--dr-ink-soft);
+}
+body.dr-marketing .dr-location .location-map,
+body.dr-marketing .dr-location-map{
+  display:block;
+  width:100%;
+  height:clamp(300px,45vh,440px);
+  margin-top:clamp(32px,5vw,56px);
+  border:0;
+  border-radius:var(--dr-radius-card);
+  background:var(--dr-paper);
+}
+
+@media (max-width:860px){
+  body.dr-marketing .dr-support-panel,
+  body.dr-marketing .dr-arrival{
+    grid-template-columns:minmax(0,1fr);
+  }
+  body.dr-marketing .dr-arrival-photo,
+  body.dr-marketing .dr-arrival-photo img{
+    margin-inline:auto;
+  }
+}
+@media (max-width:720px){
+  body.dr-marketing .dr-contact-methods{
+    grid-template-columns:minmax(0,1fr);
+  }
+  body.dr-marketing .dr-anchor-list{
+    flex-direction:column;
+    align-items:stretch;
+  }
+  body.dr-marketing .dr-anchor-list a{
+    justify-content:center;
+  }
+}
+@media (max-width:560px){
+  body.dr-marketing .dr-official-panel{
+    flex-direction:column;
+    align-items:flex-start;
+  }
+  body.dr-marketing .dr-arrival-photo,
+  body.dr-marketing .dr-arrival-photo img{
+    max-width:260px;
+  }
+}
+
+/* ==========================================================================
+   Phase 2C space pages — scoped to body.dr-marketing.
+   Split venue layout, booking aside, numbered steps and related spaces.
+   Legacy rules above are untouched.
+   ========================================================================== */
+
+/* ---------- inner-page header logo polish ---------- */
+@media (min-width:561px){
+  body.dr-marketing .site-header .logo img{height:60px;width:auto;max-width:170px;object-fit:contain}
+}
+
+/* ---------- narrow contact-method email wrapping ---------- */
+body.dr-marketing .dr-contact-block a{overflow-wrap:anywhere}
+
+/* ---------- split venue layout ---------- */
+body.dr-marketing .dr-space-layout{
+  display:grid;
+  grid-template-columns:minmax(0,1.6fr) minmax(280px,.7fr);
+  gap:clamp(28px,4vw,56px);
+  align-items:start;
+}
+body.dr-marketing .dr-space-main{
+  min-width:0;
+}
+body.dr-marketing .dr-space-photo{
+  display:block;
+  width:100%;
+  height:auto;
+  aspect-ratio:16/9;
+  object-fit:cover;
+  border-radius:var(--dr-radius-media);
+}
+body.dr-marketing .dr-space-media-row{
+  display:grid;
+  grid-template-columns:minmax(0,1.35fr) minmax(0,.65fr);
+  gap:16px;
+  align-items:stretch;
+}
+body.dr-marketing .dr-space-media-row .dr-space-photo{
+  height:100%;
+  min-height:420px;
+  aspect-ratio:auto;
+}
+body.dr-marketing .dr-space-video{
+  position:relative;
+  aspect-ratio:9/16;
+  overflow:hidden;
+  border-radius:var(--dr-radius-media);
+  background:var(--dr-charcoal);
+}
+body.dr-marketing .dr-space-video video{
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+}
+body.dr-marketing .dr-space-main .dr-prose{
+  max-width:none;
+  margin:32px 0 0;
+  color:var(--dr-ink-soft);
+}
+body.dr-marketing .dr-space-main .dr-prose > p:first-child{
+  font-size:clamp(1.05rem,1.4vw,1.2rem);
+  line-height:1.7;
+}
+body.dr-marketing .dr-space-main .dr-prose h2{
+  margin:38px 0 16px;
+  color:var(--dr-forest-deep);
+  font-family:var(--dr-font-display);
+  font-size:clamp(1.6rem,2.4vw,2.1rem);
+  font-weight:400;
+  line-height:1.2;
+  letter-spacing:-.01em;
+}
+
+/* ---------- use-case cards ---------- */
+body.dr-marketing .dr-usecases{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+  margin:0;
+  padding:0;
+  list-style:none;
+}
+body.dr-marketing .dr-usecases li{
+  padding:14px 16px;
+  background:#F4F2EE;
+  border-left:3px solid var(--dr-sand);
+  border-radius:var(--dr-radius-control);
+  font-size:.95rem;
+  line-height:1.55;
+}
+body.dr-marketing .dr-usecases strong{
+  color:var(--dr-forest-deep);
+}
+
+/* ---------- numbered how-it-works steps ---------- */
+body.dr-marketing .dr-steps{
+  display:grid;
+  gap:14px;
+  margin:0;
+  padding:0;
+  list-style:none;
+  counter-reset:dr-step;
+}
+body.dr-marketing .dr-steps li{
+  counter-increment:dr-step;
+  display:grid;
+  grid-template-columns:44px minmax(0,1fr);
+  gap:16px;
+  align-items:start;
+  padding:16px 18px;
+  background:var(--dr-paper);
+  border:1px solid var(--dr-line);
+  border-radius:var(--dr-radius-card);
+  color:var(--dr-ink-soft);
+  line-height:1.55;
+}
+body.dr-marketing .dr-steps li::before{
+  content:counter(dr-step,decimal-leading-zero);
+  display:grid;
+  place-items:center;
+  width:44px;
+  height:44px;
+  border-radius:50%;
+  background:var(--dr-sage);
+  color:var(--dr-forest-deep);
+  font-family:var(--dr-font-body);
+  font-size:.82rem;
+  font-weight:700;
+  letter-spacing:.04em;
+}
+
+/* ---------- booking aside ---------- */
+body.dr-marketing .dr-space-aside{
+  padding:clamp(24px,3vw,32px);
+  background:var(--dr-paper);
+  border:1px solid var(--dr-line);
+  border-radius:var(--dr-radius-card);
+  box-shadow:var(--dr-shadow-card);
+}
+body.dr-marketing .dr-space-aside .dr-eyebrow{
+  margin-bottom:10px;
+}
+body.dr-marketing .dr-space-aside h2{
+  margin:0 0 14px;
+  color:var(--dr-forest-deep);
+  font-family:var(--dr-font-display);
+  font-size:clamp(1.5rem,2.2vw,1.9rem);
+  font-weight:400;
+  line-height:1.15;
+  letter-spacing:-.01em;
+}
+body.dr-marketing .dr-space-aside p{
+  color:var(--dr-ink-soft);
+  line-height:1.6;
+}
+body.dr-marketing .dr-space-aside .dr-btn{
+  width:100%;
+  justify-content:center;
+  margin-block:4px 10px;
+}
+body.dr-marketing .dr-space-reserve{
+  font-size:.9rem;
+}
+body.dr-marketing .dr-space-reserve .dr-textlink{
+  display:inline-flex;
+  margin-top:4px;
+}
+
+/* ---------- related spaces ---------- */
+body.dr-marketing .dr-space-related-section{
+  background:var(--dr-paper);
+}
+body.dr-marketing .dr-space-related{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:clamp(20px,3vw,32px);
+}
+body.dr-marketing .dr-space-related-card{
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  background:#F4F2EE;
+  border-radius:var(--dr-radius-card);
+}
+body.dr-marketing .dr-space-related-media{
+  display:block;
+  overflow:hidden;
+}
+body.dr-marketing .dr-space-related-media img{
+  display:block;
+  width:100%;
+  height:auto;
+  aspect-ratio:4/3;
+  object-fit:cover;
+  transition:transform var(--dr-motion-slow);
+}
+body.dr-marketing .dr-space-related-card:hover .dr-space-related-media img{
+  transform:scale(1.03);
+}
+body.dr-marketing .dr-space-related-body{
+  display:flex;
+  flex:1;
+  flex-direction:column;
+  padding:24px;
+}
+body.dr-marketing .dr-space-related-body h3{
+  margin:0 0 10px;
+  font-family:var(--dr-font-display);
+  font-size:clamp(1.25rem,1.8vw,1.55rem);
+  font-weight:400;
+  line-height:1.2;
+  letter-spacing:-.01em;
+}
+body.dr-marketing .dr-space-related-body h3 a{
+  color:var(--dr-forest-deep);
+  text-decoration:none;
+}
+body.dr-marketing .dr-space-related-body h3 a:hover{
+  color:var(--dr-forest);
+}
+body.dr-marketing .dr-space-related-body p{
+  margin:0 0 18px;
+  color:var(--dr-muted);
+  font-size:.95rem;
+  line-height:1.6;
+}
+body.dr-marketing .dr-space-related-body .dr-textlink{
+  margin-top:auto;
+}
+
+/* ---------- space page responsive ---------- */
+@media (min-width:960px){
+  body.dr-marketing .dr-space-aside{
+    position:sticky;
+    top:112px;
+  }
+}
+@media (max-width:960px){
+  body.dr-marketing .dr-space-layout{
+    grid-template-columns:minmax(0,1fr) 300px;
+    gap:32px;
+  }
+}
+@media (max-width:860px){
+  body.dr-marketing .dr-space-layout{
+    grid-template-columns:minmax(0,1fr);
+  }
+}
+@media (max-width:720px){
+  body.dr-marketing .dr-space-related,
+  body.dr-marketing .dr-usecases{
+    grid-template-columns:minmax(0,1fr);
+  }
+  body.dr-marketing .dr-space-media-row{
+    grid-template-columns:minmax(0,1fr);
+  }
+  body.dr-marketing .dr-space-media-row .dr-space-photo{
+    min-height:0;
+    aspect-ratio:16/9;
+  }
+  body.dr-marketing .dr-space-video{
+    width:100%;
+    max-width:320px;
+    margin-inline:auto;
+  }
+}
+@media (max-width:560px){
+  body.dr-marketing .dr-space-photo{
+    aspect-ratio:4/3;
+  }
+  body.dr-marketing .dr-space-aside{
+    padding:20px;
+  }
+  body.dr-marketing .dr-space-related-body{
+    padding:20px;
+  }
+}
+@media (prefers-reduced-motion:reduce){
+  body.dr-marketing .dr-space-related-card:hover .dr-space-related-media img{
+    transform:none;
+  }
+}

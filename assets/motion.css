@@ -1,0 +1,492 @@
+/* ==========================================================================
+   Drade motion system
+   Scoped to the marketing site (body.dr-marketing). Loaded after modern.css.
+   Only compositor-friendly properties (opacity/transform/clip-path) animate.
+   ========================================================================== */
+
+body.dr-marketing{
+  --m-ease-out:cubic-bezier(.22,1,.36,1);
+  --m-ease-soft:cubic-bezier(.16,.84,.44,1);
+  --m-ease-in-out:cubic-bezier(.65,0,.35,1);
+  --m-dur-micro:180ms;
+  --m-dur-hover:280ms;
+  --m-dur-reveal:760ms;
+  --m-dur-hero:900ms;
+  --m-stagger:80ms;
+  --m-distance:26px;
+}
+
+/* --------------------------------------------------------------------------
+   1. Scroll reveals
+   Elements are only hidden when motion JS is active, so content is always
+   visible with JS disabled. A 3s fallback timer in the page head reveals all
+   content if the controller fails to load.
+   -------------------------------------------------------------------------- */
+
+html.motion-js body.dr-marketing :is(
+  .dr-section-head,
+  .dr-audience h2,
+  .dr-about-media,
+  .dr-about-copy,
+  .dr-about .dr-prose,
+  .dr-service-card,
+  .dr-route,
+  .dr-space-card,
+  .dr-value-card,
+  .dr-resource-card,
+  .dr-approach-grid > div,
+  .dr-visit-media,
+  .dr-visit-copy,
+  .dr-cta-band > .dr-container,
+  .dr-panel,
+  .dr-official-panel,
+  .dr-anchor-index,
+  .dr-support-panel,
+  .dr-contact-block,
+  .dr-location,
+  .dr-prose,
+  .dr-space-layout > *,
+  .dr-space-related-card,
+  .dr-chips li
+){
+  opacity:0;
+  transform:translate3d(0,var(--m-distance),0);
+  transition:
+    opacity var(--m-dur-reveal) var(--m-ease-out),
+    transform var(--m-dur-reveal) var(--m-ease-out);
+  transition-delay:calc(var(--m-i,0) * var(--m-stagger));
+  will-change:opacity,transform;
+}
+
+html.motion-js body.dr-marketing :is(
+  .dr-section-head,
+  .dr-audience h2,
+  .dr-about-media,
+  .dr-about-copy,
+  .dr-about .dr-prose,
+  .dr-service-card,
+  .dr-route,
+  .dr-space-card,
+  .dr-value-card,
+  .dr-resource-card,
+  .dr-approach-grid > div,
+  .dr-visit-media,
+  .dr-visit-copy,
+  .dr-cta-band > .dr-container,
+  .dr-panel,
+  .dr-official-panel,
+  .dr-anchor-index,
+  .dr-support-panel,
+  .dr-contact-block,
+  .dr-location,
+  .dr-prose,
+  .dr-space-layout > *,
+  .dr-space-related-card,
+  .dr-chips li
+).m-in,
+html.motion-js body.dr-marketing :is(
+  .dr-section-head,
+  .dr-about-media,
+  .dr-contact-block
+):focus-within{
+  opacity:1;
+  transform:none;
+  will-change:auto;
+}
+
+/* Staggered children need their transition delay to reset when revealed. */
+html.motion-js body.dr-marketing .m-in{
+  transition-delay:0ms;
+}
+
+/* --------------------------------------------------------------------------
+   2. Directional and masked variants
+   -------------------------------------------------------------------------- */
+
+/* Mask the inner image, never the observed container: a fully clipped box
+   reports zero intersection and can never trigger its own reveal. */
+html.motion-js body.dr-marketing .dr-about-main,
+html.motion-js body.dr-marketing .dr-visit-media img{
+  clip-path:inset(0 0 101% 0);
+  transform:scale(1.04);
+  transition:
+    clip-path 950ms var(--m-ease-out),
+    transform 950ms var(--m-ease-out);
+}
+html.motion-js body.dr-marketing .dr-about-media.m-in .dr-about-main,
+html.motion-js body.dr-marketing .dr-visit-media.m-in img{
+  clip-path:inset(0 0 0 0);
+  transform:scale(1);
+}
+
+html.motion-js body.dr-marketing :is(.dr-about-copy,.dr-visit-copy){
+  transform:translate3d(28px,0,0);
+}
+html.motion-js body.dr-marketing :is(.dr-about-copy,.dr-visit-copy).m-in{
+  transform:none;
+}
+
+html.motion-js body.dr-marketing .dr-chips li{
+  transform:translate3d(0,10px,0) scale(.96);
+}
+html.motion-js body.dr-marketing .dr-chips li.m-in{
+  transform:none;
+}
+
+html.motion-js body.dr-marketing .dr-space-media img{
+  clip-path:inset(0 0 101% 0);
+  transform:scale(1.045);
+  transition:
+    clip-path 900ms var(--m-ease-out),
+    transform 900ms var(--m-ease-out);
+}
+html.motion-js body.dr-marketing .dr-space-card.m-in .dr-space-media img{
+  clip-path:inset(0 0 0 0);
+  transform:scale(1);
+}
+
+html.motion-js body.dr-marketing .dr-space-photo{
+  clip-path:inset(0 0 101% 0);
+  transform:scale(1.035);
+  transition:
+    clip-path 950ms var(--m-ease-out),
+    transform 950ms var(--m-ease-out);
+}
+html.motion-js body.dr-marketing .dr-space-main.m-in .dr-space-photo{
+  clip-path:inset(0 0 0 0);
+  transform:scale(1);
+}
+
+html.motion-js body.dr-marketing .dr-space-related-media img{
+  clip-path:inset(0 0 101% 0);
+  transform:scale(1.04);
+  transition:
+    clip-path 850ms var(--m-ease-out),
+    transform 850ms var(--m-ease-out);
+}
+html.motion-js body.dr-marketing .dr-space-related-card.m-in .dr-space-related-media img{
+  clip-path:inset(0 0 0 0);
+  transform:scale(1);
+}
+
+/* Decorative rule that draws beneath section eyebrows. */
+body.dr-marketing .dr-section-head .dr-eyebrow::after,
+body.dr-marketing .dr-page-intro .dr-eyebrow::after{
+  content:"";
+  display:inline-block;
+  width:0;
+  height:1px;
+  margin-left:12px;
+  vertical-align:middle;
+  background:var(--dr-sand);
+  transition:width 720ms var(--m-ease-out) 120ms;
+}
+body.dr-marketing .dr-section-head.m-in .dr-eyebrow::after,
+body.dr-marketing .dr-page-intro.m-intro-in .dr-eyebrow::after{
+  width:44px;
+}
+
+/* --------------------------------------------------------------------------
+   3. Hero entrance
+   -------------------------------------------------------------------------- */
+
+html.motion-js body.dr-marketing .dr-hero .dr-eyebrow,
+html.motion-js body.dr-marketing .dr-hero h1,
+html.motion-js body.dr-marketing .dr-hero-lead,
+html.motion-js body.dr-marketing .dr-hero-actions,
+html.motion-js body.dr-marketing .dr-hero-scroll{
+  opacity:0;
+  transform:translate3d(0,18px,0);
+  transition:
+    opacity var(--m-dur-hero) var(--m-ease-out),
+    transform var(--m-dur-hero) var(--m-ease-out),
+    clip-path 1100ms var(--m-ease-out);
+}
+html.motion-js body.dr-marketing .dr-hero h1{
+  clip-path:inset(0 0 100% 0);
+  transform:translate3d(0,22px,0);
+}
+html.motion-js body.dr-marketing .dr-hero.m-hero-in .dr-eyebrow{
+  opacity:1;
+  transform:none;
+  transition-delay:60ms;
+}
+html.motion-js body.dr-marketing .dr-hero.m-hero-in h1{
+  opacity:1;
+  transform:none;
+  clip-path:inset(0 0 0 0);
+  transition-delay:150ms;
+}
+html.motion-js body.dr-marketing .dr-hero.m-hero-in .dr-hero-lead{
+  opacity:1;
+  transform:none;
+  transition-delay:310ms;
+}
+html.motion-js body.dr-marketing .dr-hero.m-hero-in .dr-hero-actions{
+  opacity:1;
+  transform:none;
+  transition-delay:430ms;
+}
+html.motion-js body.dr-marketing .dr-hero.m-hero-in .dr-hero-scroll{
+  opacity:1;
+  transform:none;
+  transition-delay:540ms;
+}
+
+/* Inner-page editorial intro */
+html.motion-js body.dr-marketing .dr-page-intro > *{
+  opacity:0;
+  transform:translate3d(0,16px,0);
+  transition:
+    opacity 760ms var(--m-ease-out),
+    transform 760ms var(--m-ease-out);
+}
+html.motion-js body.dr-marketing .dr-page-intro.m-intro-in > *{
+  opacity:1;
+  transform:none;
+}
+html.motion-js body.dr-marketing .dr-page-intro.m-intro-in > :nth-child(1){transition-delay:40ms}
+html.motion-js body.dr-marketing .dr-page-intro.m-intro-in > :nth-child(2){transition-delay:130ms}
+html.motion-js body.dr-marketing .dr-page-intro.m-intro-in > :nth-child(3){transition-delay:250ms}
+html.motion-js body.dr-marketing .dr-page-intro.m-intro-in > :nth-child(4){transition-delay:350ms}
+
+/* --------------------------------------------------------------------------
+   4. Micro-interactions
+   -------------------------------------------------------------------------- */
+
+body.dr-marketing .dr-pill svg,
+body.dr-marketing .dr-btn svg,
+body.dr-marketing .dr-textlink span[aria-hidden]{
+  transition:transform var(--m-dur-hover) var(--m-ease-out);
+}
+body.dr-marketing .dr-pill:hover svg,
+body.dr-marketing .dr-btn:hover svg,
+body.dr-marketing .dr-textlink:hover span[aria-hidden]{
+  transform:translateX(4px);
+}
+
+body.dr-marketing .dr-textlink{
+  transition:color var(--m-dur-hover) var(--m-ease-out),
+             text-decoration-color var(--m-dur-hover) var(--m-ease-out),
+             text-underline-offset var(--m-dur-hover) var(--m-ease-out);
+}
+body.dr-marketing .dr-textlink:hover{
+  text-underline-offset:8px;
+}
+
+body.dr-marketing .dr-service-card .dr-icon{
+  transition:transform var(--m-dur-hover) var(--m-ease-out),
+             background-color var(--m-dur-hover) var(--m-ease-out);
+}
+body.dr-marketing .dr-service-card:hover .dr-icon{
+  transform:scale(1.06) rotate(-2deg);
+}
+
+body.dr-marketing .dr-space-card .dr-space-media img{
+  transition:transform 700ms var(--m-ease-out);
+}
+body.dr-marketing .dr-space-card:hover .dr-space-media img{
+  transform:scale(1.03);
+}
+
+body.dr-marketing :is(.contact-form,.lookup-form,.dr-support-form,.booking-form-wrap)
+  :is(input,select,textarea){
+  transition:border-color var(--m-dur-micro) var(--m-ease-out),
+             box-shadow var(--m-dur-micro) var(--m-ease-out),
+             background-color var(--m-dur-micro) var(--m-ease-out);
+}
+body.dr-marketing :is(.contact-form,.lookup-form,.dr-support-form,.booking-form-wrap)
+  :is(input,select,textarea):focus{
+  box-shadow:0 0 0 3px rgba(47,79,79,.12);
+}
+
+body.dr-marketing .form-feedback:not(:empty),
+body.dr-marketing #siteToast:not([hidden]){
+  animation:m-feedback 260ms var(--m-ease-out) both;
+}
+@keyframes m-feedback{
+  from{opacity:0;transform:translate3d(0,4px,0)}
+  to{opacity:1;transform:none}
+}
+
+/* --------------------------------------------------------------------------
+   5. Navigation, dropdowns, sticky header
+   -------------------------------------------------------------------------- */
+
+body.dr-marketing .desktop-nav > ul > li > a{position:relative}
+body.dr-marketing .desktop-nav > ul > li > a::after{
+  content:"";
+  position:absolute;
+  left:14px;
+  right:14px;
+  bottom:6px;
+  height:1px;
+  background:currentColor;
+  transform:scaleX(0);
+  transform-origin:left center;
+  transition:transform var(--m-dur-hover) var(--m-ease-out);
+}
+body.dr-marketing .desktop-nav > ul > li > a:hover::after,
+body.dr-marketing .desktop-nav > ul > li > a:focus-visible::after,
+body.dr-marketing .desktop-nav > ul > li > a[aria-current="page"]::after{
+  transform:scaleX(1);
+}
+
+body.dr-marketing .site-header .dropdown{
+  display:block;
+  opacity:0;
+  visibility:hidden;
+  pointer-events:none;
+  transform:translate3d(0,8px,0) scale(.985);
+  transform-origin:top left;
+  transition:
+    opacity 220ms var(--m-ease-out),
+    transform 220ms var(--m-ease-out),
+    visibility 220ms var(--m-ease-out);
+}
+body.dr-marketing .site-header li:hover > .dropdown,
+body.dr-marketing .site-header li:focus-within > .dropdown{
+  opacity:1;
+  visibility:visible;
+  pointer-events:auto;
+  transform:none;
+}
+
+body.dr-marketing .site-header .mobile-menu:not([hidden]){
+  animation:m-menu-in 280ms var(--m-ease-out) both;
+}
+@keyframes m-menu-in{
+  from{opacity:0;transform:translate3d(0,-10px,0)}
+  to{opacity:1;transform:none}
+}
+
+body.dr-marketing:not(.after-hours-home) .site-header{
+  position:sticky;
+  top:0;
+  z-index:50;
+  transition:box-shadow var(--m-dur-hover) var(--m-ease-out),
+             background-color var(--m-dur-hover) var(--m-ease-out);
+}
+body.dr-marketing:not(.after-hours-home) .site-header.is-scrolled{
+  box-shadow:0 12px 32px rgba(16,42,42,.09);
+}
+
+body.dr-marketing [id]{
+  scroll-margin-top:96px;
+}
+
+/* --------------------------------------------------------------------------
+   6. Dialogs
+   -------------------------------------------------------------------------- */
+
+body.dr-marketing dialog{
+  opacity:0;
+  transform:translate3d(0,14px,0) scale(.985);
+  transition:
+    opacity 240ms var(--m-ease-out),
+    transform 240ms var(--m-ease-out),
+    display 240ms allow-discrete,
+    overlay 240ms allow-discrete;
+}
+body.dr-marketing dialog[open]{
+  opacity:1;
+  transform:none;
+}
+@starting-style{
+  body.dr-marketing dialog[open]{
+    opacity:0;
+    transform:translate3d(0,14px,0) scale(.985);
+  }
+}
+body.dr-marketing dialog::backdrop{
+  opacity:0;
+  transition:
+    opacity 240ms var(--m-ease-out),
+    display 240ms allow-discrete,
+    overlay 240ms allow-discrete;
+}
+body.dr-marketing dialog[open]::backdrop{
+  opacity:1;
+}
+@starting-style{
+  body.dr-marketing dialog[open]::backdrop{
+    opacity:0;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   7. Subtle scroll-driven parallax (progressive enhancement, desktop only)
+   -------------------------------------------------------------------------- */
+
+@supports (animation-timeline: view()){
+  @media (min-width:960px) and (prefers-reduced-motion:no-preference){
+    body.dr-marketing .dr-about-main,
+    body.dr-marketing .dr-visit-media img{
+      animation:m-parallax linear both;
+      animation-timeline:view();
+      animation-range:entry 0% cover 55%;
+    }
+  }
+}
+@keyframes m-parallax{
+  from{transform:translate3d(0,-10px,0)}
+  to{transform:translate3d(0,10px,0)}
+}
+
+/* --------------------------------------------------------------------------
+   8. Reduced motion and JS-failure fallback
+   -------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion:reduce){
+  body.dr-marketing :is(
+    .dr-section-head,
+    .dr-audience h2,
+    .dr-about-media,
+    .dr-about-copy,
+    .dr-about .dr-prose,
+    .dr-service-card,
+    .dr-route,
+    .dr-space-card,
+    .dr-value-card,
+    .dr-resource-card,
+    .dr-approach-grid > div,
+    .dr-visit-media,
+    .dr-visit-copy,
+    .dr-cta-band > .dr-container,
+    .dr-panel,
+    .dr-official-panel,
+    .dr-anchor-index,
+    .dr-support-panel,
+    .dr-contact-block,
+    .dr-location,
+    .dr-prose,
+    .dr-space-layout > *,
+    .dr-space-related-card,
+    .dr-chips li,
+    .dr-hero .dr-eyebrow,
+    .dr-hero h1,
+    .dr-hero-lead,
+    .dr-hero-actions,
+    .dr-hero-scroll,
+    .dr-page-intro > *
+  ){
+    opacity:1!important;
+    transform:none!important;
+    clip-path:none!important;
+    transition:none!important;
+    animation:none!important;
+  }
+  body.dr-marketing .dr-section-head .dr-eyebrow::after,
+  body.dr-marketing .dr-page-intro .dr-eyebrow::after{
+    width:44px;
+    transition:none;
+  }
+}
+
+html.drade-motion-fallback body.dr-marketing *{
+  opacity:1!important;
+  transform:none!important;
+  clip-path:none!important;
+  transition:none!important;
+  animation:none!important;
+}
