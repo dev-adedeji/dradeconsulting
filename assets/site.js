@@ -12,7 +12,7 @@
   const venues = {
     training: { name: 'Training & Conference Hall', image: 'assets/images/training.jpg', purposes: ['Professional training','Seminar / workshop','Conference / presentation','Business meeting','Capacity-building programme','Other'] },
     workspace: { name: 'Library & Shared Workspace', image: 'assets/images/workspace.jpg', purposes: ['Remote work','Studying / reading','Freelance work','Quiet desk work','Small study group','Other'] },
-    outdoor: { name: 'Outdoor Event & Garden Space', image: 'assets/images/outdoor.jpg', purposes: ['Small party / celebration','Get-together','Outdoor business meeting','Outdoor training','Networking event','Other'] }
+    outdoor: { name: 'Outdoor Event & Garden Space', image: 'assets/images/outdoor_1.png', purposes: ['Small party / celebration','Get-together','Outdoor business meeting','Outdoor training','Networking event','Other'] }
   };
   const state = { venue: 'training' };
   const todayString = () => { const d = new Date(); const adjusted = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return adjusted.toISOString().slice(0, 10); };
@@ -213,12 +213,77 @@
     videoDialog.addEventListener('close', () => { const player=$('#lightboxVideo'); player.pause(); player.removeAttribute('src');player.load();previousFocus?.focus?.(); });
   }
   const menuButton = $('.mobile-toggle'); const menu = $('#mobile-menu');
-  function closeMenu(){menu.hidden=true;menuButton.setAttribute('aria-expanded','false');}
+  const menuHeader = menu ? menu.closest('.site-header') : null;
+  const marketingMobileNav = !!(menu && menuButton && menuHeader && document.body.classList.contains('dr-marketing'));
+  const mobileDesktopThreshold = 1180;
+  function setMobileHeaderHeight() {
+    if (menuHeader) menuHeader.style.setProperty('--mobile-header-height', menuHeader.offsetHeight + 'px');
+  }
+  function resetMobileDisclosures() {
+    if (!menu) return;
+    $$('details', menu).forEach(detail => { detail.open = false; });
+  }
+  function closeMenu(){
+    if (!menu || !menuButton) return;
+    menu.hidden = true;
+    menuButton.setAttribute('aria-expanded','false');
+    resetMobileDisclosures();
+  }
   // Bind the mobile menu only when both parts are present on this page.
   if (menuButton && menu) {
-    menuButton.addEventListener('click',()=>{const opening=menu.hidden;menu.hidden=!opening;menuButton.setAttribute('aria-expanded',String(opening));});
-    $$('#mobile-menu a').forEach(a=>a.addEventListener('click',closeMenu));
-    window.addEventListener('resize',()=>{if(window.innerWidth>1180) closeMenu();});
+    if (marketingMobileNav) {
+      setMobileHeaderHeight();
+      menuButton.addEventListener('click', () => {
+        if (menu.hidden) {
+          setMobileHeaderHeight();
+          resetMobileDisclosures();
+          menu.hidden = false;
+          menuButton.setAttribute('aria-expanded','true');
+        } else {
+          closeMenu();
+        }
+      });
+      $$('#mobile-menu a').forEach(a => a.addEventListener('click', () => {
+        closeMenu();
+        if (a === document.activeElement) a.blur();
+      }));
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !menu.hidden) {
+          event.preventDefault();
+          closeMenu();
+          menuButton.focus();
+        }
+      });
+      document.addEventListener('pointerdown', event => {
+        if (menu.hidden) return;
+        if (menu.contains(event.target) || menuButton.contains(event.target)) return;
+        closeMenu();
+      });
+      menuHeader.addEventListener('focusout', () => {
+        window.setTimeout(() => {
+          if (menu.hidden) return;
+          if (!menuHeader.contains(document.activeElement)) closeMenu();
+        }, 0);
+      });
+      window.addEventListener('resize', () => {
+        if (window.innerWidth > mobileDesktopThreshold) {
+          const active = document.activeElement;
+          const movingFromMenu = menu.contains(active);
+          const href = movingFromMenu ? active.getAttribute('href') : '';
+          closeMenu();
+          if (movingFromMenu) {
+            const desktopLink = href ? $$('.desktop-nav a').find(link => link.getAttribute('href') === href) : null;
+            (desktopLink || $('.site-header .logo') || menuButton).focus?.();
+          }
+        } else if (!menu.hidden) {
+          setMobileHeaderHeight();
+        }
+      });
+    } else {
+      menuButton.addEventListener('click',()=>{const opening=menu.hidden;menu.hidden=!opening;menuButton.setAttribute('aria-expanded',String(opening));});
+      $$('#mobile-menu a').forEach(a=>a.addEventListener('click',closeMenu));
+      window.addEventListener('resize',()=>{if(window.innerWidth>mobileDesktopThreshold) closeMenu();});
+    }
   }
   // Accessibility: a static layout remains legible where IntersectionObserver is unavailable.
   if ('IntersectionObserver' in window) {

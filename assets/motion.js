@@ -64,13 +64,32 @@
   let scrollHandler = null;
   let resizeHandler = null;
 
-  const showAll = () => {
-    html.classList.remove('motion-js');
-    html.classList.add('drade-motion-ready', 'drade-motion-fallback');
+  const detach = () => {
     if (scrollHandler) window.removeEventListener('scroll', scrollHandler);
     if (resizeHandler) window.removeEventListener('resize', resizeHandler);
     scrollHandler = null;
     resizeHandler = null;
+    if (frame) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    }
+  };
+
+  const attach = () => {
+    if (!scrollHandler) {
+      scrollHandler = schedule;
+      window.addEventListener('scroll', scrollHandler, { passive: true });
+    }
+    if (!resizeHandler) {
+      resizeHandler = schedule;
+      window.addEventListener('resize', resizeHandler, { passive: true });
+    }
+  };
+
+  const showAll = () => {
+    html.classList.remove('motion-js');
+    html.classList.add('drade-motion-ready', 'drade-motion-fallback');
+    detach();
   };
 
   const pauseAutoplayVideos = () => {
@@ -122,18 +141,23 @@
   };
 
   const init = () => {
+    const hadFallback = html.classList.contains('drade-motion-fallback');
     html.classList.add('drade-motion-ready');
 
     /* Hero entrance -------------------------------------------------------- */
+    /* If the slow-network fallback fired, mark visible content before clearing
+       it so motion resumes without replaying already displayed elements. */
     const hero = document.querySelector('.dr-hero');
     if (hero) {
-      nextFrame(() => hero.classList.add('m-hero-in'));
+      if (hadFallback) hero.classList.add('m-hero-in');
+      else nextFrame(() => hero.classList.add('m-hero-in'));
     }
 
     /* Inner-page intro ----------------------------------------------------- */
     const intro = document.querySelector('.dr-page-intro');
     if (intro) {
-      nextFrame(() => intro.classList.add('m-intro-in'));
+      if (hadFallback) intro.classList.add('m-intro-in');
+      else nextFrame(() => intro.classList.add('m-intro-in'));
     }
 
     /* Stagger indices ------------------------------------------------------ */
@@ -153,15 +177,18 @@
     header = document.querySelector('.site-header:not(.dr-header--overlay)');
 
     update();
-
-    scrollHandler = schedule;
-    resizeHandler = schedule;
-    window.addEventListener('scroll', scrollHandler, { passive: true });
-    window.addEventListener('resize', resizeHandler, { passive: true });
+    attach();
 
     /* Re-check after fonts and above-the-fold images settle the layout. */
     window.addEventListener('load', schedule, { once: true });
     requestAnimationFrame(update);
+
+    /* Clear the stale fallback only after successful normal initialization. */
+    if (hadFallback) {
+      nextFrame(() => {
+        if (!reduce.matches && supportsIO) html.classList.remove('drade-motion-fallback');
+      });
+    }
 
     reduce.addEventListener?.('change', (event) => {
       if (event.matches) {
@@ -177,9 +204,16 @@
     showAll();
   }
 
-  window.addEventListener('pagehide', () => {
-    if (scrollHandler) window.removeEventListener('scroll', scrollHandler);
-    if (resizeHandler) window.removeEventListener('resize', resizeHandler);
-    if (frame) cancelAnimationFrame(frame);
-  }, { once: true });
+  window.addEventListener('pagehide', detach);
+
+  window.addEventListener('pageshow', (event) => {
+    if (!event.persisted) return;
+    if (reduce.matches) {
+      pauseAutoplayVideos();
+      showAll();
+      return;
+    }
+    attach();
+    schedule();
+  });
 })();

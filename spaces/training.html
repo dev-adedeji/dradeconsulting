@@ -28,11 +28,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="assets/site.css?v=16" />
-  <link rel="stylesheet" href="assets/modern.css?v=17" />
+  <link rel="stylesheet" href="assets/modern.css?v=21" />
   <link rel="stylesheet" href="assets/motion.css?v=2" />
   <script src="assets/modern.js?v=2" defer></script>
-  <script src="assets/motion.js?v=5" defer></script>
-  <script defer src="assets/site.js?v=9"></script>
+  <script src="assets/motion.js?v=6" defer></script>
+  <script defer src="assets/site.js?v=10"></script>
 </head>
 <body class="training-page dr-marketing">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -48,13 +48,6 @@
             <li><a href="peer-review.html">Peer Review</a></li>
           </ul>
         </li>
-        <li><a href="index.html#spaces" aria-current="page">Spaces <span class="chev" aria-hidden="true">▾</span></a>
-          <ul class="dropdown">
-            <li><a href="spaces/training.html">Training &amp; Conference Hall</a></li>
-            <li><a href="spaces/outdoor.html">Outdoor Event &amp; Garden Space</a></li>
-            <li><a href="spaces/workspace.html">Library &amp; Shared Workspace</a></li>
-          </ul>
-        </li>
         <li><a href="services.html">Services <span class="chev" aria-hidden="true">▾</span></a>
           <ul class="dropdown">
             <li><a href="index.html#business-services">Business Services</a></li>
@@ -62,6 +55,13 @@
             <li><a href="index.html#tax">Tax Services</a></li>
             <li><a href="index.html#technology">Technology &amp; Systems</a></li>
             <li><a href="index.html#who-we-help">Who We Help</a></li>
+          </ul>
+        </li>
+        <li><a href="index.html#spaces" aria-current="page">Facilities <span class="chev" aria-hidden="true">▾</span></a>
+          <ul class="dropdown">
+            <li><a href="spaces/training.html">Training &amp; Conference Hall</a></li>
+            <li><a href="spaces/outdoor.html">Outdoor Event &amp; Garden Space</a></li>
+            <li><a href="spaces/workspace.html">Workspace &amp; Workstation</a></li>
           </ul>
         </li>
         <li><a href="client-center.html">Resources <span class="chev" aria-hidden="true">▾</span></a>
@@ -72,32 +72,65 @@
         </li>
         <li><a href="contact.html">Contact</a></li>
       </ul></nav>
-      <div class="nav-actions"><button class="dr-btn dr-btn--sand dr-header-cta" type="button" data-book="training">Book a space <span aria-hidden="true"><svg class="site-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg></span></button><button class="mobile-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Toggle menu"><span></span><span></span><span></span></button></div>
+      <div class="nav-actions"><button class="mobile-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Toggle menu"><span></span><span></span><span></span></button></div>
     </div>
     <nav class="mobile-menu" id="mobile-menu" aria-label="Mobile navigation" hidden>
-      <a href="index.html">Home</a>
-      <a href="about.html">About</a>
-      <a href="index.html#our-story">Our Story</a>
-      <a href="index.html#values">Our Values</a>
-      <a href="peer-review.html">Peer Review</a>
-      <a href="spaces/training.html" aria-current="page">Training &amp; Conference Hall</a>
-      <a href="spaces/outdoor.html">Outdoor Event &amp; Garden Space</a>
-      <a href="spaces/workspace.html">Library &amp; Shared Workspace</a>
-      <a href="services.html">Business Services</a>
-      <a href="index.html#tax">Tax Services</a>
-      <a href="index.html#technology">Technology &amp; Systems</a>
-      <a href="index.html#who-we-help">Who We Help</a>
-      <a href="client-center.html">Client Center</a>
-      <a href="tax-center.html">Tax Center</a>
-      <a href="contact.html">Contact</a>
-      <button class="dr-btn dr-btn--sand" type="button" data-book="training">Book a space <svg class="site-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg></button>
+      <ul class="mobile-nav">
+        <li><a href="index.html">Home</a></li>
+        <li class="mobile-nav-group">
+          <a href="about.html">About</a>
+          <details class="mobile-nav-details">
+            <summary aria-label="Expand About navigation"><span class="mobile-nav-chev" aria-hidden="true"></span></summary>
+            <ul class="mobile-nav-sub">
+              <li><a href="index.html#our-story">Our Story</a></li>
+              <li><a href="index.html#values">Our Values</a></li>
+              <li><a href="peer-review.html">Peer Review</a></li>
+            </ul>
+          </details>
+        </li>
+        <li class="mobile-nav-group">
+          <a href="services.html">Services</a>
+          <details class="mobile-nav-details">
+            <summary aria-label="Expand Services navigation"><span class="mobile-nav-chev" aria-hidden="true"></span></summary>
+            <ul class="mobile-nav-sub">
+              <li><a href="index.html#business-services">Business Services</a></li>
+              <li><a href="tax-center.html#individuals">Individual Tax</a></li>
+              <li><a href="index.html#tax">Tax Services</a></li>
+              <li><a href="index.html#technology">Technology &amp; Systems</a></li>
+              <li><a href="index.html#who-we-help">Who We Help</a></li>
+            </ul>
+          </details>
+        </li>
+        <li class="mobile-nav-group">
+          <a href="index.html#spaces" aria-current="page">Facilities</a>
+          <details class="mobile-nav-details">
+            <summary aria-label="Expand Facilities navigation"><span class="mobile-nav-chev" aria-hidden="true"></span></summary>
+            <ul class="mobile-nav-sub">
+              <li><a href="spaces/training.html" aria-current="page">Training &amp; Conference Hall</a></li>
+              <li><a href="spaces/outdoor.html">Outdoor Event &amp; Garden Space</a></li>
+              <li><a href="spaces/workspace.html">Workspace &amp; Workstation</a></li>
+            </ul>
+          </details>
+        </li>
+        <li class="mobile-nav-group">
+          <a href="client-center.html">Resources</a>
+          <details class="mobile-nav-details">
+            <summary aria-label="Expand Resources navigation"><span class="mobile-nav-chev" aria-hidden="true"></span></summary>
+            <ul class="mobile-nav-sub">
+              <li><a href="client-center.html">Client Center</a></li>
+              <li><a href="tax-center.html">Tax Center</a></li>
+            </ul>
+          </details>
+        </li>
+        <li><a href="contact.html">Contact</a></li>
+      </ul>
     </nav>
   </header>
   <main id="main">
 
     <section class="dr-page-intro" aria-labelledby="page-title">
       <div class="dr-container">
-        <p class="dr-eyebrow">Spaces · Training</p>
+        <p class="dr-eyebrow">Facilities · Training</p>
         <h1 id="page-title">Training &amp; <em>Conference Hall.</em></h1>
         <p class="dr-intro-lead">Our flagship room. Training, seminars, conferences and meetings — a proper hall with the space and setup your session needs.</p>
       </div>
@@ -118,16 +151,16 @@
             <ul class="dr-usecases"><li><strong>Training</strong> — workshops and professional development, for groups large and small.</li><li><strong>Seminars</strong> — a proper hall with the space and setup your session needs.</li><li><strong>Meetings</strong> — focused business meetings, away from the office.</li><li><strong>Conferences</strong> — a room that holds a crowd and still feels organised.</li></ul>
             <h2>How it works</h2>
             <ol class="dr-steps"><li>Pick your date, pay to confirm, and your booking is locked in.</li><li>Your reference arrives by email — show it at the venue.</li><li>One booking takes the whole hall for the day, exclusively.</li></ol>
-            <p><button type="button" class="dr-btn dr-btn--sand" data-book="training">Book this space <svg class="site-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg></button></p>
+            <p><button type="button" class="dr-btn dr-btn--sand" data-book="training">Reserve this facility <svg class="site-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg></button></p>
             <p>Or book directly on the <a class="dr-textlink" href="reserve.php?space=training">full booking page <svg class="site-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg></a>. Payment confirms your booking instantly, and your reference arrives by email.</p>
             
           </div>
         </div>
         <aside class="dr-space-aside" aria-labelledby="aside-title">
           <p class="dr-eyebrow">Plan your booking</p>
-          <h2 id="aside-title">Book this space</h2>
+          <h2 id="aside-title">Reserve this facility</h2>
           <p>One booking takes the whole hall for the day — it’s yours, exclusively.</p>
-          <p><button class="dr-btn dr-btn--sand" type="button" data-book="training">Book this space <svg class="site-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg></button></p>
+          <p><button class="dr-btn dr-btn--sand" type="button" data-book="training">Reserve this facility <svg class="site-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg></button></p>
           <p class="dr-space-reserve">Prefer the full booking page? <a class="dr-textlink" href="reserve.php?space=training">Book on reserve.php <span aria-hidden="true">→</span></a></p>
         </aside>
       </div>
@@ -136,24 +169,24 @@
     <section class="dr-section dr-space-related-section" aria-labelledby="related-title">
       <div class="dr-container">
         <div class="dr-section-head">
-          <p class="dr-eyebrow">Other spaces</p>
+          <p class="dr-eyebrow">Other facilities</p>
           <h2 id="related-title">More room to gather.</h2>
         </div>
         <div class="dr-space-related">
           <article class="dr-space-related-card">
-            <a class="dr-space-related-media" href="spaces/outdoor.html"><img src="assets/images/outdoor.jpg" alt="Outdoor Event &amp; Garden Space" width="1400" height="820" loading="lazy" /></a>
+            <a class="dr-space-related-media" href="spaces/outdoor.html"><img src="assets/images/outdoor_1.png" alt="Outdoor Event &amp; Garden Space" width="1322" height="960" loading="lazy" /></a>
             <div class="dr-space-related-body">
               <h3><a href="spaces/outdoor.html">Outdoor Event &amp; Garden Space</a></h3>
               <p>Weddings, parties and open-air gatherings in a green, private garden that photographs beautifully.</p>
-              <a class="dr-textlink" href="spaces/outdoor.html">View space <span aria-hidden="true">→</span></a>
+              <a class="dr-textlink" href="spaces/outdoor.html">View facility <span aria-hidden="true">→</span></a>
             </div>
           </article>
           <article class="dr-space-related-card">
-            <a class="dr-space-related-media" href="spaces/workspace.html"><img src="assets/images/workspace.jpg" alt="Library &amp; Shared Workspace" width="1400" height="820" loading="lazy" /></a>
+            <a class="dr-space-related-media" href="spaces/workspace.html"><img src="assets/images/workspace.jpg" alt="Workspace &amp; Workstation" width="1400" height="820" loading="lazy" /></a>
             <div class="dr-space-related-body">
-              <h3><a href="spaces/workspace.html">Library &amp; Shared Workspace</a></h3>
+              <h3><a href="spaces/workspace.html">Workspace &amp; Workstation</a></h3>
               <p>A calm room for focused work, study and remote working — desks, wifi and quiet, by the day.</p>
-              <a class="dr-textlink" href="spaces/workspace.html">View space <span aria-hidden="true">→</span></a>
+              <a class="dr-textlink" href="spaces/workspace.html">View facility <span aria-hidden="true">→</span></a>
             </div>
           </article>
         </div>
@@ -165,7 +198,7 @@
         <h2 id="cta-title">Book the hall for your next session.</h2>
         <p>Pick a date, pay to confirm, and we’ll have the room ready.</p>
         <div class="dr-actions">
-          <button class="dr-btn dr-btn--sand" type="button" data-book="training">Book a space</button>
+          <button class="dr-btn dr-btn--sand" type="button" data-book="training">Reserve this facility</button>
           <a class="dr-link-light" href="contact.html">Get in touch</a>
         </div>
       </div>
@@ -175,23 +208,14 @@
     <div class="dr-container dr-footer-grid">
       <div class="dr-footer-brand">
         <a class="logo" href="index.html" aria-label="Drade Consulting, home"><img class="dr-footer-logo" src="assets/images/drade-logo-transparent.png" alt="Drade Consulting" width="150" height="84" /></a>
-        <p>A space booking company and business advisory firm in Jabi, Abuja.</p>
+        <p>Accounting, tax and business advisory in Jabi, Abuja, with facilities available within the complex.</p>
         <address>Plot 891 Olu Awotesu St, Jabi,<br />Abuja 900108, Federal Capital Territory, Nigeria</address>
         <p><a href="tel:+2347055555987">+234 705 555 5987</a></p>
         <p><a href="mailto:info@dradeconsulting.com.ng">info@dradeconsulting.com.ng</a><br /><a href="mailto:booking@dradeconsulting.com.ng">booking@dradeconsulting.com.ng</a></p>
         <p>Monday–Friday · 9:00am–5:00pm</p>
       </div>
       <div>
-        <h4>Spaces</h4>
-        <ul>
-          <li><a href="spaces/training.html">Training &amp; Conference Hall</a></li>
-          <li><a href="spaces/outdoor.html">Outdoor Event &amp; Garden Space</a></li>
-          <li><a href="spaces/workspace.html">Library &amp; Shared Workspace</a></li>
-          <li><button class="dr-footer-cta" type="button" data-book="training">Book a space</button></li>
-        </ul>
-      </div>
-      <div>
-        <h4>Advisory</h4>
+        <h4>Services</h4>
         <ul>
           <li><a href="services.html#accounting">Accounting &amp; Bookkeeping</a></li>
           <li><a href="services.html#tax">Tax Services</a></li>
@@ -199,6 +223,15 @@
           <li><a href="services.html#advisory">Business Advisory</a></li>
           <li><a href="services.html#valuation">Business Valuation</a></li>
           <li><a href="services.html#technology">Technology &amp; Systems</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Facilities</h4>
+        <ul>
+          <li><a href="spaces/training.html">Training &amp; Conference Hall</a></li>
+          <li><a href="spaces/outdoor.html">Outdoor Event &amp; Garden Space</a></li>
+          <li><a href="spaces/workspace.html">Workspace &amp; Workstation</a></li>
+          <li><a class="dr-footer-cta" href="index.html#spaces">Explore facilities</a></li>
         </ul>
       </div>
       <div>
