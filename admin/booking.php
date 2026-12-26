@@ -148,8 +148,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 break;
 
             case 'discount':
-                // Discounting is admin-only; staff role cannot price a booking.
-                drade_require_admin_role('admin');
+                // Both staff and admins may discount eligible unpaid bookings.
+                drade_require_admin_role('admin', 'staff');
                 // Only an unpaid request still in the queue can be re-priced.
                 if (!in_array((string) ($current['status'] ?? ''), ['new', 'reviewing'], true)) {
                     $_SESSION['flash_error'] = 'A discount can only be applied to a new or reviewing booking.';
@@ -659,11 +659,11 @@ $shareLink = $flashLink !== '' ? $flashLink : $payLink;
         <!-- Discount is the only pricing input; the fixed price below cannot change. -->
         <section class="record-detail booking-discount-card">
           <h4 class="booking-card-title">Apply discount</h4>
-          <p class="smallprint">Fixed price for this space: <strong><?= drade_h(drade_money_display($baseKobo, $currency)) ?></strong>. Admin only.</p>
+          <p class="smallprint">Fixed price for this space: <strong><?= drade_h(drade_money_display($baseKobo, $currency)) ?></strong>. Staff and admin.</p>
           <?php if ($discountKobo > 0): ?>
             <p class="smallprint">Current discount: &minus;<?= drade_h(drade_money_display($discountKobo, $currency)) ?><?= $discountReason !== '' ? ' (' . drade_h($discountReason) . ')' : '' ?></p>
           <?php endif; ?>
-          <?php if ($isAdmin): ?>
+          <?php if (in_array(drade_admin_user()['role'] ?? '', ['admin', 'staff'], true)): ?>
             <form method="post" action="booking.php?id=<?= drade_h((string) $id) ?>" class="record-simple-form">
               <?= drade_csrf_field() ?>
               <input type="hidden" name="action" value="discount">
@@ -683,7 +683,7 @@ $shareLink = $flashLink !== '' ? $flashLink : $payLink;
               <button class="btn btn-outline" type="submit">Apply discount</button>
             </form>
           <?php else: ?>
-            <p class="smallprint">Applying a discount is admin-only.</p>
+            <p class="smallprint">Your account cannot apply a discount.</p>
           <?php endif; ?>
         </section>
       <?php endif; ?>

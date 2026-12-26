@@ -13,6 +13,11 @@ $oldGuests = isset($old['guests']) && is_int($old['guests']) ? max(1, (int) $old
 $oldType   = $val($old, 'd_type', 'none');
 $venues    = drade_available_venues();
 $today     = (new DateTimeImmutable('today'))->format('Y-m-d');
+$purposes = [
+    'training' => ['Professional training', 'Seminar / workshop', 'Conference / presentation', 'Business meeting', 'Capacity-building programme', 'Other'],
+    'workspace' => ['Remote work', 'Studying / reading', 'Freelance work', 'Quiet desk work', 'Small study group', 'Other'],
+    'outdoor' => ['Small party / celebration', 'Get-together', 'Outdoor business meeting', 'Outdoor training', 'Networking event', 'Other'],
+];
 
 
 ?>
@@ -71,8 +76,17 @@ $today     = (new DateTimeImmutable('today'))->format('Y-m-d');
       <label>Customer phone
         <input type="tel" name="phone" maxlength="35" value="<?= drade_h($val($old, 'phone')) ?>">
       </label>
-      <label>Purpose
-        <input type="text" name="purpose" maxlength="120" value="<?= drade_h($val($old, 'purpose')) ?>">
+      <label>Purpose of booking
+        <select name="purpose" required>
+          <option value="">Select purpose</option>
+          <?php foreach ($purposes as $space => $options): ?>
+            <optgroup label="<?= drade_h(ucfirst($space)) ?>" data-purpose-space="<?= drade_h($space) ?>">
+              <?php foreach ($options as $purpose): ?>
+                <option value="<?= drade_h($purpose) ?>"<?= $val($old, 'venue') === $space && $val($old, 'purpose') === $purpose ? ' selected' : '' ?>><?= drade_h($purpose) ?></option>
+              <?php endforeach; ?>
+            </optgroup>
+          <?php endforeach; ?>
+        </select>
       </label>
       <label class="full-width">Notes
         <textarea name="notes" rows="3" maxlength="2000"><?= drade_h($val($old, 'notes')) ?></textarea>

@@ -157,12 +157,14 @@ if ($booking) {
 <title><?= drade_h($heading) ?> &mdash; Drade Consulting</title>
 <link rel="icon" type="image/jpeg" href="assets/images/drade-logo.jpeg" />
 <!-- Perf: cache-bust after booking UI refresh -->
-<link rel="stylesheet" href="assets/site.css?v=16" />
+<link rel="stylesheet" href="assets/site.css?v=17" />
+  <link rel="stylesheet" href="assets/modern.css?v=42" />
+  <script src="assets/modern.js?v=2" defer></script>
 </head>
 <body class="transaction-page">
 <header class="site-header" id="top">
   <div class="nav-shell container">
-    <a class="brand" href="index.html" aria-label="Drade Consulting, home"><img src="assets/images/drade-logo-transparent.png" alt="Drade Consulting" width="153" height="85" /></a>
+    <a class="brand" href="index.html" aria-label="Drade Consulting, home"><img src="assets/images/drade-logo-neon-gold.png?v=2" alt="Drade Consulting" width="720" height="342" /></a>
     <div class="nav-actions"><a class="button button-gold button-small" href="index.html">Back to home <span aria-hidden="true"><svg class="site-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span></a></div>
   </div>
 </header>

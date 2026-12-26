@@ -18,7 +18,10 @@ SET time_zone = '+01:00'; -- Africa/Lagos (WAT, no DST). PHP also sets this per 
 
 -- -----------------------------------------------------------------------------
 -- venues — the physical spaces that can be booked.
--- price_kobo kept for future published pricing; 0 = "pricing on request".
+-- price_kobo stores the published daily price in kobo; price_unit = 'day'.
+-- 0 = "pricing on request". Workspace is charged per seat/day (price_unit
+-- 'day'); training and outdoor are flat per day. Package totals live in
+-- `rates` (see migration 007_pricing_packages.sql).
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `venues` (
     `id`          INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -57,6 +60,8 @@ CREATE TABLE IF NOT EXISTS `bookings` (
                             NOT NULL DEFAULT 'new',
     `gateway`             VARCHAR(20) NULL DEFAULT NULL,
     `gateway_ref`         VARCHAR(80) NULL DEFAULT NULL,
+    `gateway_checkout_url` VARCHAR(512) NULL DEFAULT NULL,
+    `gateway_checkout_amount_kobo` INT UNSIGNED NULL DEFAULT NULL,
     `payment_verified_at` DATETIME NULL DEFAULT NULL,
     `price_set_at`        DATETIME NULL DEFAULT NULL,
     `staff_note`          TEXT NULL DEFAULT NULL,
@@ -134,11 +139,12 @@ CREATE TABLE IF NOT EXISTS `webhook_events` (
 -- =============================================================================
 
 -- Three bookable spaces. Keys are exactly: training, workspace, outdoor.
--- Names match the public site wording.
+-- Prices are in kobo (NGN x 100): workspace 5,000/seat/day, training
+-- 200,000/day, outdoor 250,000/day. Names match the public site wording.
 INSERT IGNORE INTO `venues` (`key`, `name`, `price_kobo`, `price_unit`, `capacity`, `active`) VALUES
-    ('training',  'Training & Conference Hall', 0, 'flat', NULL, 1),
-    ('workspace', 'Library & Shared Workspace', 0, 'flat', NULL, 1),
-    ('outdoor',   'Outdoor Event & Garden Space', 0, 'flat', NULL, 1);
+    ('training',  'Training & Conference Hall', 20000000, 'day', NULL, 1),
+    ('workspace', 'Library & Shared Workspace', 500000, 'day', NULL, 1),
+    ('outdoor',   'Outdoor Event & Garden Space', 25000000, 'day', NULL, 1);
 
 -- Editable settings. Placeholder cancellation policy; notification recipients.
 INSERT IGNORE INTO `settings` (`setting_key`, `setting_value`) VALUES

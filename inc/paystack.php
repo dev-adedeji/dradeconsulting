@@ -54,6 +54,58 @@ function drade_paystack_webhook_secret(): string
  */
 function drade_paystack_init(array $booking): array
 {
+    $pdo = drade_db();
+    if ($pdo->inTransaction()) {
+        return ['ok' => false, 'error' => 'Payment initialization is already in progress.'];
+    }
+    try {
+        $pdo->beginTransaction();
+        $stmt = $pdo->prepare('SELECT * FROM bookings WHERE id = :id FOR UPDATE');
+        $stmt->execute([':id' => (int) ($booking['id'] ?? 0)]);
+        $current = $stmt->fetch();
+        if (!$current || $current['reference'] !== ($booking['reference'] ?? '')
+            || $current['status'] !== 'confirmed') {
+            $pdo->rollBack();
+            return ['ok' => false, 'error' => 'This booking is not ready for payment.'];
+        }
+        if (!array_key_exists('gateway_checkout_url', $current)) {
+            $pdo->rollBack();
+            return ['ok' => false, 'error' => 'Payment storage needs database migration 006.'];
+        }
+        $url = (string) ($current['gateway_checkout_url'] ?? '');
+        if ($url !== '') {
+            if ((int) $current['gateway_checkout_amount_kobo'] !== (int) $current['amount_kobo']) {
+                $pdo->rollBack();
+                return ['ok' => false, 'error' => 'The checkout amount changed. Please contact the team.'];
+            }
+            $pdo->commit();
+            return ['ok' => true, 'data' => ['authorization_url' => $url, 'reference' => $current['reference']]];
+        }
+        $result = drade_paystack_initialize_transaction($current);
+        if (empty($result['ok']) || empty($result['data']['authorization_url'])) {
+            $pdo->rollBack();
+            return $result;
+        }
+        $url = (string) $result['data']['authorization_url'];
+        if (parse_url($url, PHP_URL_SCHEME) !== 'https'
+            || parse_url($url, PHP_URL_HOST) !== 'checkout.paystack.com') {
+            throw new RuntimeException('Unexpected checkout URL.');
+        }
+        $save = $pdo->prepare('UPDATE bookings SET gateway_checkout_url = :url, gateway_checkout_amount_kobo = :amount WHERE id = :id');
+        $save->execute([':url' => $url, ':amount' => (int) $current['amount_kobo'], ':id' => (int) $current['id']]);
+        $pdo->commit();
+        return $result;
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        drade_log_error('Checkout initialization failed: ' . $e->getMessage());
+        return ['ok' => false, 'error' => 'Could not prepare checkout. Please try again.'];
+    }
+}
+
+function drade_paystack_initialize_transaction(array $booking): array
+{
     $secret = drade_paystack_secret_key();
     if ($secret === '' || $secret === 'CHANGE_ME') {
         return ['ok' => false, 'error' => 'Payment gateway is not configured.'];
@@ -202,5 +254,6 @@ function drade_paystack_request(string $method, string $url, string $secret, ?ar
         return ['ok' => false, 'error' => $message, 'http_status' => $status];
     }
 
+    $decoded['ok'] = true;
     return $decoded;
 }

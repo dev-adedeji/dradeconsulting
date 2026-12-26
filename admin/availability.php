@@ -1,17 +1,5 @@
 <?php
-/**
- * Drade Consulting - admin availability blocks (Admin v2).
- *
- * Lists block-out records and lets staff add or remove them. A block with no
- * start/end times covers the whole day. All writes are POST + CSRF and follow
- * the redirect-after-post pattern with a flash notice.
- *
- * Admin v2 adds a month calendar, a per-day slot grid, and an Edit Availability
- * panel. Day status is Blocked > Booked > Held > Requested > Available, derived
- * via drade_venue_day_state(): hall/outdoor are exclusive whole days (Held when
- * just live holds, Booked when paid); workspace counts seats. All GET state
- * lives in the query string (month, venue, day) so prev/next navigation works.
- */
+/** Read-only daily availability from bookings, holds and existing blocks. */
 
 declare(strict_types=1);
 
@@ -24,125 +12,11 @@ require_once __DIR__ . '/../inc/db.php';
 $admin = drade_require_admin();
 $pdo   = drade_db();
 
-// Build the redirect target preserving the current GET view state (PRG).
-// New v2 helper: keeps calendar/month/day/venue after a POST redirect.
-$redirectTarget = 'availability.php';
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!drade_csrf_check()) {
-        $_SESSION['flash_error'] = 'Your session expired. Please try again.';
-        header('Location: availability.php');
-        exit;
-    }
-
-    $action = isset($_POST['action']) && is_string($_POST['action']) ? $_POST['action'] : '';
-
-    try {
-        if ($action === 'add') {
-            $venueId = isset($_POST['venue_id']) ? (int) $_POST['venue_id'] : 0;
-            $date    = isset($_POST['date']) && is_string($_POST['date']) ? trim($_POST['date']) : '';
-            $start   = isset($_POST['start']) && is_string($_POST['start']) ? trim($_POST['start']) : '';
-            $end     = isset($_POST['end']) && is_string($_POST['end']) ? trim($_POST['end']) : '';
-            $reason  = isset($_POST['reason']) && is_string($_POST['reason'])
-                ? drade_sanitize_text($_POST['reason'], 160) : '';
-
-            // Validate venue against the real list.
-            $validVenue = false;
-            foreach (drade_available_venues(false) as $venue) {
-                if ((int) $venue['id'] === $venueId) {
-                    $validVenue = true;
-                    break;
-                }
-            }
-
-            $errors = [];
-            if (!$validVenue) {
-                $errors[] = 'Choose a valid space.';
-            }
-            if ($date === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
-                $errors[] = 'Choose a valid date.';
-            }
-
-            // Both empty => whole day. Otherwise both must be valid and ordered.
-            $hasStart = ($start !== '');
-            $hasEnd   = ($end !== '');
-            if ($hasStart !== $hasEnd) {
-                $errors[] = 'Provide both a start and end time, or leave both blank for a whole day.';
-            }
-            if ($hasStart && $hasEnd) {
-                if (!drade_valid_time($start) || !drade_valid_time($end)) {
-                    $errors[] = 'Times must use 24-hour HH:MM format.';
-                } elseif (!drade_time_lt($start, $end)) {
-                    $errors[] = 'The end time must be after the start time.';
-                }
-            }
-
-            if ($errors !== []) {
-                $_SESSION['flash_error'] = implode(' ', $errors);
-            } else {
-                $stmt = $pdo->prepare(
-                    'INSERT INTO `availability_blocks`'
-                    . ' (`venue_id`, `block_date`, `start_time`, `end_time`, `reason`, `created_by`)'
-                    . ' VALUES (:venue_id, :block_date, :start_time, :end_time, :reason, :created_by)'
-                );
-                $stmt->execute([
-                    ':venue_id'   => $venueId,
-                    ':block_date' => $date,
-                    ':start_time' => $hasStart ? $start : null,
-                    ':end_time'   => $hasEnd ? $end : null,
-                    ':reason'     => $reason !== '' ? $reason : null,
-                    ':created_by' => (string) ($admin['email'] ?? ''),
-                ]);
-                $_SESSION['flash_success'] = 'Availability block added.';
-                // Audit the new block; fail-safe so adding never breaks.
-                drade_audit(
-                    'block_add',
-                    'availability_block',
-                    (int) $pdo->lastInsertId(),
-                    (string) $venueId . ' ' . $date . ($hasStart ? ' ' . $start . '-' . $end : ' whole day')
-                );
-                // v2: return to the day view the editor was working on.
-                $redirectTarget = 'availability.php?venue=' . $venueId . '&day=' . $date;
-            }
-        } elseif ($action === 'delete') {
-            // Removing blocks is admin-only; adding stays open to staff.
-            drade_require_admin_role('admin');
-            $blockId = isset($_POST['block_id']) ? (int) $_POST['block_id'] : 0;
-            if ($blockId > 0) {
-                // Read the block first so the audit row records what was removed.
-                $lookup = $pdo->prepare(
-                    'SELECT `block_date`, `start_time`, `end_time`'
-                    . ' FROM `availability_blocks` WHERE `id` = :id'
-                );
-                $lookup->execute([':id' => $blockId]);
-                $removed = $lookup->fetch() ?: null;
-
-                $stmt = $pdo->prepare('DELETE FROM `availability_blocks` WHERE `id` = :id');
-                $stmt->execute([':id' => $blockId]);
-                if ($removed !== null) {
-                    $rDate  = (string) ($removed['block_date'] ?? '');
-                    $rStart = (string) ($removed['start_time'] ?? '');
-                    $rEnd   = (string) ($removed['end_time'] ?? '');
-                    // Audit the removal; fail-safe so deleting still succeeds.
-                    drade_audit(
-                        'block_delete',
-                        'availability_block',
-                        $blockId,
-                        $rDate . ($rStart === '' || $rEnd === '' ? ' whole day' : ' ' . substr($rStart, 0, 5) . '-' . substr($rEnd, 0, 5))
-                    );
-                }
-                $_SESSION['flash_success'] = 'Availability block removed.';
-            } else {
-                $_SESSION['flash_error'] = 'Invalid block.';
-            }
-        }
-    } catch (Throwable $e) {
-        drade_log_error('availability action failed: ' . $e->getMessage());
-        $_SESSION['flash_error'] = 'That action could not be completed. Please try again.';
-    }
-
-    header('Location: ' . $redirectTarget);
-    exit;
+// This calendar cannot create or remove blocks, including via legacy POSTs.
+if (!in_array($_SERVER['REQUEST_METHOD'], ['GET', 'HEAD'], true)) {
+    header('Allow: GET, HEAD');
+    http_response_code(405);
+    exit('Availability is read-only. Manage bookings from the booking record.');
 }
 
 // ---- GET: load blocks + render ---------------------------------------------
@@ -393,56 +267,6 @@ for ($i = 0; $i < $totalCells; $i++) {
     ];
 }
 
-// ---- v2.4: hourly slot grid for the selected day (08:00-20:00) ------------
-// Each hour takes its own state from the interval lists above. Exclusive
-// spaces that are booked for the whole day show every slot as Booked.
-$slotStartHour = 8;
-$slotEndHour   = 20;
-$slots         = [];
-$nowSlot       = new DateTimeImmutable('now');
-if ($selectedDay !== '') {
-    // Whole-day spaces: a consuming booking takes the entire day (§4.5).
-    $exclusiveState = !$isSeatedVenue ? $dayStatus($selectedDay) : 'available';
-    $exclusiveTaken = in_array($exclusiveState, ['booked', 'held'], true);
-
-    for ($h = $slotStartHour; $h < $slotEndHour; $h++) {
-        $slotBegin  = sprintf('%02d:00', $h);
-        $slotFinish = sprintf('%02d:00', $h + 1);
-
-        // Hour-level state: strongest interval covering this hour wins.
-        $state = 'available';
-        if ($exclusiveTaken) {
-            $state = $exclusiveState; // whole day reads Booked or Held
-        } else {
-            foreach (['blocked', 'booked', 'held', 'requested'] as $candidate) {
-                if (empty($stateTimes[$selectedDay][$candidate])) {
-                    continue;
-                }
-                foreach ($stateTimes[$selectedDay][$candidate] as $iv) {
-                    [$ivS, $ivE] = $iv;
-                    // Whole-day block (null times) covers every hour.
-                    if ($ivS === null || $ivE === null) {
-                        $state = $candidate;
-                        break 2;
-                    }
-                    if ($ivS < $slotFinish && $ivE > $slotBegin) {
-                        $state = $candidate;
-                        break 2;
-                    }
-                }
-            }
-        }
-
-        $slots[] = [
-            'start'     => $slotBegin,
-            'end'       => $slotFinish,
-            'state'     => $state,
-            'remaining' => $state === 'held'
-                ? $holdHoursLeft($holdExpires[$selectedDay] ?? null) : null,
-        ];
-    }
-}
-
 $statusLabels = [
     'available' => 'Available',
     'requested' => 'Requested',
@@ -500,14 +324,6 @@ $prevUrl    = drade_avail_url('availability.php', ['venue' => $selectedVenueId ?
 $nextUrl    = drade_avail_url('availability.php', ['venue' => $selectedVenueId ?: null, 'month' => $nextMonth->format('Y-m')]);
 $todayUrl   = drade_avail_url('availability.php', ['venue' => $selectedVenueId ?: null, 'month' => $today->format('Y-m'), 'day' => $today->format('Y-m-d')]);
 
-// Drawer opens server-side on ?block=1 or ?start=&end= (deep link / no-JS fallback).
-$blockOpen    = isset($_GET['block']) && (string) $_GET['block'] === '1';
-$prefillStart = isset($_GET['start']) && is_string($_GET['start']) ? $_GET['start'] : '';
-$prefillEnd   = isset($_GET['end']) && is_string($_GET['end']) ? $_GET['end'] : '';
-if ($prefillStart !== '' || $prefillEnd !== '') {
-    $blockOpen = true;
-}
-
 $adminTitle  = 'Availability';
 $adminActive = 'availability';
 require __DIR__ . '/partials/header.php';
@@ -522,7 +338,7 @@ require __DIR__ . '/partials/header.php';
 
 <!-- v2: venue selector drives calendar + slot + editor state -->
 <section class="panel-card" aria-labelledby="avail-calendar-heading">
-  <!-- Toolbar: pick a space (auto-submits with JS, needs Show without JS) + block time -->
+  <p class="settings-note">Daily availability updates automatically from bookings and payment holds. This calendar is read-only. Existing blocks remain reflected in the calendar.</p>
   <div class="cal-toolbar">
     <form method="get" action="availability.php" data-filter-form>
       <label>Space
@@ -536,9 +352,6 @@ require __DIR__ . '/partials/header.php';
       </label>
       <noscript><button class="btn btn-outline" type="submit">Show</button></noscript>
     </form>
-    <!-- Block time opens the drawer; without JS it falls back to the inline form link -->
-    <button class="btn btn-sm" type="button" data-modal-open="#modal-block">Block time</button>
-    <noscript><a class="btn btn-outline btn-sm" href="availability.php?venue=<?= drade_h((string) (int) $selectedVenueId) ?>&amp;block=1">Block time</a></noscript>
   </div>
 
   <div class="calendar">
@@ -603,138 +416,23 @@ require __DIR__ . '/partials/header.php';
     </div>
 
     <?php if ($selectedDay !== ''): ?>
-      <!-- v2: slots live inside the same calendar card; click a slot to open the block drawer -->
-      <div class="slots-inline" aria-labelledby="avail-slots-heading">
-        <div class="slots-head">
-          <h3 class="slots-title" id="avail-slots-heading">Slots — <?= drade_h($selectedDay) ?></h3>
-          <?php if ($isSeatedVenue): ?>
-            <!-- Workspace: per-seat capacity shown for the selected day. -->
-            <?php
-              $selTotal = $seatTotals[$selectedDay][0] ?? $seatCapacity;
-              $selLeft  = $seatTotals[$selectedDay][1] ?? max(0, $seatCapacity - (int) ($seatsUsed[$selectedDay] ?? 0));
-            ?>
-            <span class="slots-seats">
-              <?= drade_h((string) max(0, $selTotal - $selLeft)) ?> / <?= drade_h((string) $selTotal) ?> taken
-            </span>
-          <?php endif; ?>
-          <a class="btn btn-outline btn-sm" href="<?= drade_avail_url('availability.php', ['venue' => $selectedVenueId ?: null, 'month' => $monthStart->format('Y-m'), 'day' => $selectedDay, 'block' => '1']) ?>">Block whole day</a>
-        </div>
-        <div class="slot-grid">
-          <?php foreach ($slots as $slot): ?>
-            <?php
-              $slotLabel = $statusLabels[$slot['state']] ?? $statusLabels['available'];
-              // Held slots show hours left on the live hold beside the label.
-              $slotRemaining = ($slot['state'] === 'held' && (int) ($slot['remaining'] ?? 0) > 0)
-                  ? 'Held · ' . (int) $slot['remaining'] . 'h left'
-                  : '';
-              // Whole-day spaces report a consuming booking as booked/held all day.
-              $slotAria  = $slotRemaining !== '' ? $slotRemaining : $slotLabel;
-              // Slot links carry modal prefill hooks; href stays the no-JS fallback.
-              $slotUrl   = drade_avail_url('availability.php', [
-                  'venue' => $selectedVenueId ?: null,
-                  'month' => $monthStart->format('Y-m'),
-                  'day'   => $selectedDay,
-                  'start' => $slot['start'],
-                  'end'   => $slot['end'],
-              ]);
-            ?>
-            <a class="slot <?= drade_h($slot['state']) ?>" href="<?= $slotUrl ?>"
-               data-modal-open="#modal-block"
-               data-modal-date="<?= drade_h($selectedDay) ?>"
-               data-modal-start="<?= drade_h($slot['start']) ?>"
-               data-modal-end="<?= drade_h($slot['end']) ?>"
-               aria-label="<?= drade_h($slot['start'] . ' to ' . $slot['end'] . ' — ' . $slotAria) ?>">
-              <span class="slot-time"><?= drade_h($slot['start']) ?>&ndash;<?= drade_h($slot['end']) ?></span>
-              <span class="slot-state"><?= drade_h($slotLabel) ?></span>
-              <?php if ($slotRemaining !== ''): ?>
-                <span class="slot-remaining"><?= drade_h($slotRemaining) ?></span>
-              <?php endif; ?>
-            </a>
-          <?php endforeach; ?>
-        </div>
+      <div class="slots-inline" aria-labelledby="avail-day-heading">
+        <h3 id="avail-day-heading">Day overview &mdash; <?= drade_h($selectedDay) ?></h3>
+        <?php $selectedState = $dayStatus($selectedDay); ?>
+        <p><strong><?= drade_h($statusLabels[$selectedState] ?? 'Available') ?></strong></p>
+        <?php if ($isSeatedVenue): ?>
+          <?php
+            $total = $seatTotals[$selectedDay][0] ?? $seatCapacity;
+            $left = $seatTotals[$selectedDay][1] ?? max(0, $seatCapacity - (int) ($seatsUsed[$selectedDay] ?? 0));
+          ?>
+          <p><?= (int) ($total - $left) ?> / <?= (int) $total ?> seats taken for the day. <?= (int) $left ?> seats remaining.</p>
+        <?php else: ?>
+          <p>Bookings for this space cover the whole day. A live payment hold reserves the date temporarily; verified payment secures it.</p>
+        <?php endif; ?>
+        <p class="help">Availability updates automatically from bookings. Use the booking record to cancel a booking or release a hold. Visit times are for planning; pricing and capacity apply to the whole day.</p>
       </div>
     <?php endif; ?>
   </div>
 </section>
-
-<!-- v2: block editor is now a drawer; opens on ?block=1 or ?start=&end= (server-rendered) -->
-<div class="modal is-drawer<?= $blockOpen ? ' is-open' : '' ?>" id="modal-block">
-  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-block-title">
-    <div class="modal-head">
-      <h2 class="modal-title" id="modal-block-title">Block time</h2>
-      <button class="modal-close" type="button" data-modal-close aria-label="Close dialog"><?= drade_icon('x', 16) ?></button>
-    </div>
-    <p class="modal-intro">Block a whole day, or a specific time range. Leave both times blank for a whole day.</p>
-    <div class="modal-body">
-      <!-- Same add form field names/CSRF/action; posts to the existing add handler -->
-      <form method="post" action="availability.php" class="record-block-form space-editor">
-        <?= drade_csrf_field() ?>
-        <input type="hidden" name="action" value="add">
-        <label>Space
-          <select name="venue_id" required>
-            <option value="">Choose a space</option>
-            <?php foreach ($venues as $venue): ?>
-              <option value="<?= drade_h((string) (int) $venue['id']) ?>"<?= (int) $venue['id'] === $selectedVenueId ? ' selected' : '' ?>><?= drade_h((string) $venue['name']) ?></option>
-            <?php endforeach; ?>
-          </select>
-        </label>
-        <label>Date
-          <input type="date" name="date" required value="<?= drade_h($selectedDay) ?>">
-        </label>
-        <div class="form-row-2">
-          <label>Start (optional)
-            <input type="time" name="start" value="<?= drade_h($prefillStart) ?>">
-          </label>
-          <label>End (optional)
-            <input type="time" name="end" value="<?= drade_h($prefillEnd) ?>">
-          </label>
-        </div>
-        <label>Reason
-          <input type="text" name="reason" maxlength="160" placeholder="e.g. Private event">
-        </label>
-        <p class="help">Leave both times blank to block the whole day.</p>
-        <div class="modal-actions">
-          <button class="btn" type="submit">Add block</button>
-        </div>
-      </form>
-    </div>
-  </div>
-</div>
-
-<?php if ($blocks === []): ?>
-  <!-- Clearer empty state with a hint -->
-  <div class="empty">
-    <i aria-hidden="true">&#9671;</i>
-    <strong>No availability blocks yet.</strong>
-    <span>Blocked dates appear here as soon as you add one above.</span>
-  </div>
-<?php else: ?>
-  <!-- v2: compact block list replaces the large record cards -->
-  <section class="panel-card" aria-labelledby="avail-blocks-heading">
-    <h2 class="panel-card-title" id="avail-blocks-heading">Blocked times</h2>
-    <div class="block-rows">
-      <?php foreach ($blocks as $block): ?>
-        <?php
-          $start = (string) ($block['start_time'] ?? '');
-          $end   = (string) ($block['end_time'] ?? '');
-          $label = ($start === '' || $end === '') ? 'Whole day' : (substr($start, 0, 5) . ' – ' . substr($end, 0, 5));
-          $reason = (string) ($block['reason'] ?? '');
-        ?>
-        <div class="block-row">
-          <div class="block-row-main">
-            <span class="block-when"><?= drade_h((string) ($block['block_date'] ?? '')) ?> &middot; <?= drade_h($label) ?></span>
-            <span class="block-reason"><?= drade_h((string) ($block['venue_name'] ?? '')) ?><?= $reason !== '' ? ' — ' . drade_h($reason) : '' ?></span>
-          </div>
-          <form method="post" action="availability.php" data-confirm="Remove this availability block?">
-            <?= drade_csrf_field() ?>
-            <input type="hidden" name="action" value="delete">
-            <input type="hidden" name="block_id" value="<?= drade_h((string) (int) $block['id']) ?>">
-            <button class="btn btn-outline btn-sm" type="submit">Remove</button>
-          </form>
-        </div>
-      <?php endforeach; ?>
-    </div>
-  </section>
-<?php endif; ?>
 
 <?php require __DIR__ . '/partials/footer.php'; ?>

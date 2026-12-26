@@ -2,8 +2,8 @@
 /**
  * Drade Consulting - admin "Create discounted booking" page.
  *
- * Admin-only creation of a booking on a customer's behalf: the narrow return of
- * "Confirm" (Q6). Staff never see this page. It validates the same fields as the
+ * Staff and admin creation of a booking on a customer's behalf: the narrow return of
+ * "Confirm" (Q6). Both authenticated roles may use this page. It validates the same fields as the
  * public endpoint, checks the day with drade_venue_day_state(), stamps the
  * venue's fixed price, applies a discount (percent or fixed naira) and inserts
  * the booking as confirmed with a payment hold, so the existing generate_link
@@ -19,8 +19,8 @@ require_once __DIR__ . '/../inc/auth.php';
 require_once __DIR__ . '/../inc/helpers.php';
 require_once __DIR__ . '/../inc/db.php';
 
-// Creating a discounted booking is admin-only; staff get the branded 403.
-drade_require_admin_role('admin');
+// Both staff and admins may create bookings with discounts.
+drade_require_admin_role('admin', 'staff');
 
 $adminTitle  = 'Create discounted booking';
 $adminActive = 'bookings';
@@ -148,7 +148,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // ---- Day-state check (same messages as the public endpoint) ------------
     $date = $old['date'];
     $day  = drade_venue_day_state((int) $venue['id'], $date);
-    if ($day['state'] === 'blocked' || $day['state'] === 'booked') {
+    if (in_array($day['state'], ['blocked', 'booked', 'held'], true)) {
         $err('That date is not available; please choose another.');
     }
     if ($day['seats_total'] !== null) {

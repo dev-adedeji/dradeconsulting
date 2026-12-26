@@ -24,7 +24,7 @@
 
   // Fixed price line: rendered from the read-only pricing endpoint.
   const priceEl = document.getElementById('reservePrice');
-  const price = { kobo: 0, unit: 'day', seats: false, state: null, available: null, onRequest: false };
+  const price = { kobo: 0, unit: 'day', seats: false, state: null, available: null, onRequest: false, rates: [] };
 
   // Whole naira uses no decimals; fractional naira keeps two.
   function formatNaira(amountNgn) {
@@ -60,6 +60,27 @@
       const note = document.createElement('span'); note.className = 'booking-price-note'; note.textContent = 'Not available on that date';
       priceEl.append(note);
     }
+    // Workspace packages are informational only; daily booking is unchanged.
+    if (price.seats && price.rates.length) {
+      const guestInput = $('[name="guests"]', form);
+      const seats = Math.max(0, Math.floor(Number(guestInput && guestInput.value) || 0));
+      const block = document.createElement('div'); block.className = 'booking-price-packages';
+      const heading = document.createElement('span'); heading.className = 'booking-price-packages-title'; heading.textContent = 'Workstation packages (per seat)';
+      block.append(heading);
+      price.rates.forEach(rate => {
+        const row = document.createElement('span'); row.className = 'booking-price-package';
+        const label = document.createElement('span'); label.className = 'booking-price-package-label'; label.textContent = rate.label;
+        const amount = document.createElement('b'); amount.textContent = formatNaira((Number(rate.price_kobo) || 0) / 100);
+        row.append(label, document.createTextNode(' '), amount);
+        if (seats > 1) {
+          row.append(document.createTextNode(' — ' + formatNaira(((Number(rate.price_kobo) || 0) / 100) * seats) + ' for ' + seats + ' seats'));
+        }
+        block.append(row);
+      });
+      const packageNote = document.createElement('span'); packageNote.className = 'booking-price-packages-note'; packageNote.textContent = 'Contact us to book a package.';
+      block.append(packageNote);
+      priceEl.append(block);
+    }
   }
 
   // Submit is disabled only for "price on request"; failures keep it enabled.
@@ -85,10 +106,12 @@
       price.seats = String(out.venue.key || '') === 'workspace';
       price.state = out.state || null;
       price.available = out.available;
+      price.rates = Array.isArray(out.rates) ? out.rates : [];
       setOnRequest(price.kobo <= 0);
     } catch (err) {
       if (seq !== pricingSeq) return;
       price.kobo = 0;
+      price.rates = [];
       setOnRequest(false); // Fail open: never block an enquiry.
     }
     renderPrice();
@@ -191,12 +214,12 @@
     if (Number(data.get('guests')) < 1) { setFeedback('Please enter the expected number of people.', true); return; }
     if (!data.get('consent')) { setFeedback('Please accept the privacy terms to continue.', true); return; }
 
-    setFeedback('Sending your request...', false);
+    setFeedback('Preparing payment...', false);
     if (successBox) successBox.hidden = true;
 
     // Busy state on the submit button while the request is in flight.
     const originalButton = submitBtn ? submitBtn.innerHTML : '';
-    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Sending your request...'; }
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Preparing payment...'; }
 
     const payload = {};
     data.forEach((v, k) => { payload[k] = v; });
@@ -214,6 +237,7 @@
       try { out = await res.json(); } catch (err) { out = {}; }
 
       if (res.ok && out && out.ok && out.reference) {
+        if (out.payment_url) { window.location.assign(out.payment_url); return; }
         setFeedback('', false);
         if (refEl) refEl.textContent = out.reference;
         if (whatsapp) {

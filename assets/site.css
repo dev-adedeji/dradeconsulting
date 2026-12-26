@@ -278,6 +278,11 @@ dialog::backdrop{background:rgba(32,36,42,.45);backdrop-filter:blur(3px);-webkit
 .booking-price-total b{color:#8a6a2f}
 .booking-price-request{font-size:13px;font-weight:700;color:#8a5a18}
 .booking-price-note{flex-basis:100%;font-size:11px;color:#8a6a2f}
+.booking-price-packages{flex-basis:100%;margin-top:6px;padding-top:8px;border-top:1px solid #e4ddcc;display:flex;flex-direction:column;gap:3px}
+.booking-price-packages-title{font-family:var(--font-head);font-size:12px;font-weight:700;letter-spacing:-.01em;color:#1f1c17}
+.booking-price-package{font-size:11px;color:#5b5650}
+.booking-price-package b{color:#8a6a2f}
+.booking-price-packages-note{font-size:10px;color:#8a6a2f;font-style:italic}
 .booking-form-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:17px}
 .booking-form-grid .full{grid-column:1/-1}
 .booking-form-grid label{font-size:11px;margin-bottom:13px}

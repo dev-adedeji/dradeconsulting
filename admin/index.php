@@ -24,7 +24,7 @@ drade_secure_session_start();
 // Already signed in? Go straight to the dashboard.
 if (drade_admin_user() !== null) {
     if (!headers_sent()) {
-        header('Location: dashboard.php');
+        header('Location: ' . rtrim(drade_base_url(), '/') . '/admin/dashboard.php');
     }
     exit;
 }
@@ -53,7 +53,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             // System audit trail: record the successful staff login (fail-safe).
             drade_audit('login_success', 'staff', (int) ($_SESSION['admin_id'] ?? 0), '');
             if (!headers_sent()) {
-                header('Location: dashboard.php');
+                header('Location: ' . rtrim(drade_base_url(), '/') . '/admin/dashboard.php');
             }
             exit;
         }
@@ -104,7 +104,7 @@ $csrfField = drade_csrf_field();
 </head>
 <body>
 <header class="admin-header">
-  <img src="../assets/images/drade-logo-transparent.png" alt="Drade Consulting">
+  <img src="../assets/images/drade-logo-neon-gold.png?v=2" alt="Drade Consulting">
   <span>ADMIN CONSOLE</span>
 </header>
 
@@ -122,7 +122,7 @@ $csrfField = drade_csrf_field();
         <div class="notice success" role="status"><?= drade_h($setupNotice) ?></div>
       <?php endif; ?>
 
-      <form method="post" action="index.php" autocomplete="on">
+      <form method="post" action="<?= drade_h(rtrim(drade_base_url(), '/') . '/admin/index.php') ?>" autocomplete="on">
         <?= $csrfField ?>
         <label>Email
           <input type="email" name="email" value="<?= drade_h($oldEmail) ?>" required autocomplete="username">
@@ -139,7 +139,7 @@ $csrfField = drade_csrf_field();
         <div class="notice error" role="alert"><?= drade_h($setupError) ?></div>
       <?php endif; ?>
 
-      <form method="post" action="index.php" autocomplete="off">
+      <form method="post" action="<?= drade_h(rtrim(drade_base_url(), '/') . '/admin/index.php') ?>" autocomplete="off">
         <?= $csrfField ?>
         <label>Email
           <input type="email" name="email" value="<?= drade_h($oldEmail) ?>" required autocomplete="username">

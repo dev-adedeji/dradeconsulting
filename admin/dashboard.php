@@ -408,15 +408,15 @@ require __DIR__ . '/partials/header.php';
 <?php endif; ?>
 
 <p class="dashboard-footnote">
-  Booking requests arrive with no charge. Confirm availability, then
-  send the customer a payment link from the booking record.
+  Public bookings proceed directly to payment with a temporary hold.
+  For bookings created by staff, generate a payment link from the booking record.
 </p>
 
-<?php if ($isAdmin): ?>
+<?php if (in_array(drade_admin_user()['role'] ?? '', ['admin', 'staff'], true)): ?>
   <dialog class="create-booking-dialog" id="create-booking-dialog" aria-label="Create booking">
     <button type="button" class="btn btn-outline create-booking-close" data-close-create>Close</button>
     <?php require __DIR__ . '/partials/create-booking-form.php'; ?>
   </dialog>
-  <script src="../assets/create-booking-modal.js?v=1" defer></script>
+  <script src="../assets/create-booking-modal.js?v=3" defer></script>
 <?php endif; ?>
 <?php require __DIR__ . '/partials/footer.php'; ?>

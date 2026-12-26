@@ -14,9 +14,9 @@ declare(strict_types=1);
  * Order:
  *   1. If inc/bootstrap.php exists it is expected to define/require the config
  *      and expose it via the global $drade_config.
- *   2. Else look one level above the webroot: dirname(__DIR__, 2)/drade-config.php
+ *   2. Else use DRADE_CONFIG when explicitly configured.
  *      (db.php is at public_html/inc/db.php, so this resolves to /home/<user>/).
- *   3. Else DRADE_CONFIG environment variable pointing at a config file.
+ *   3. Else look one level above the webroot: dirname(__DIR__, 2)/drade-config.php
  *
  * @return array<string,mixed>
  */
@@ -37,12 +37,13 @@ function drade_load_config(): array
     }
 
     // One level above the webroot (e.g. /home/vcrjuuhd/drade-config.php).
-    $candidatePaths = [dirname(__DIR__, 2) . '/drade-config.php'];
+    $candidatePaths = [];
 
     $envPath = getenv('DRADE_CONFIG');
     if (is_string($envPath) && $envPath !== '') {
         $candidatePaths[] = $envPath;
     }
+    $candidatePaths[] = dirname(__DIR__, 2) . '/drade-config.php';
 
     foreach ($candidatePaths as $path) {
         if (is_file($path)) {

@@ -5,12 +5,11 @@
  * Paystack webhook receiver. Authoritative confirmation path:
  *   1. Read the RAW body first (before any parsing) and verify the
  *      x-paystack-signature HMAC-SHA512.
- *   2. Record the event idempotently in webhook_events (unique gateway+event_id).
- *   3. On charge.success: server-side verify, then match amount + currency +
- *      reference before flipping the booking to 'paid'.
+ *   2. Verify the transaction server-side and match amount, currency and reference.
+ *   3. Record the event and paid state in one transaction.
  *
- * Always returns 200 for handled events to stop Paystack retry storms; genuine
- * failures are logged privately. Never trusts the webhook payload alone.
+ * Returns 200 for handled events and 503 for retryable processing failures.
+ * Never trusts the webhook payload alone.
  */
 
 declare(strict_types=1);
@@ -55,33 +54,6 @@ if ($eventId === '') {
 
 $payloadSha = hash('sha256', $rawBody);
 
-// ---- Idempotency ------------------------------------------------------------
-try {
-    $pdo = drade_db();
-    $stmt = $pdo->prepare(
-        'INSERT IGNORE INTO webhook_events (gateway, event_id, payload_sha256)
-         VALUES (:gateway, :event_id, :payload_sha256)'
-    );
-    $stmt->execute([
-        ':gateway'        => $gateway,
-        ':event_id'       => $eventId,
-        ':payload_sha256' => $payloadSha,
-    ]);
-
-    if ($stmt->rowCount() === 0) {
-        // Duplicate event: already processed.
-        http_response_code(200);
-        echo 'ok';
-        exit;
-    }
-} catch (Throwable $e) {
-    drade_log_error('webhook idempotency insert failed: ' . $e->getMessage());
-    // Still respond 200: the signature was valid, avoid retry storm.
-    http_response_code(200);
-    echo 'ok';
-    exit;
-}
-
 // ---- Handle event -----------------------------------------------------------
 $eventType = (string) ($event['event'] ?? '');
 $reference = (string) ($event['data']['reference'] ?? '');
@@ -97,8 +69,8 @@ try {
     $verify = drade_paystack_verify($reference);
     if (empty($verify['ok']) || empty($verify['data'])) {
         drade_log_error('webhook verify failed for ' . $reference . ': ' . (string) ($verify['error'] ?? 'no data'));
-        http_response_code(200);
-        echo 'ok';
+        http_response_code(503);
+        echo 'Verification temporarily unavailable';
         exit;
     }
 
@@ -115,16 +87,19 @@ try {
         exit;
     }
 
+    $pdo = drade_db();
+    $pdo->beginTransaction();
     $stmt = $pdo->prepare(
         'SELECT id, reference, status, amount_kobo, currency, customer_email,
                 customer_name, venue_id, booking_date, start_time, end_time,
                 guests, payment_verified_at
-         FROM bookings WHERE reference = :reference LIMIT 1'
+         FROM bookings WHERE reference = :reference LIMIT 1 FOR UPDATE'
     );
     $stmt->execute([':reference' => $reference]);
     $booking = $stmt->fetch();
 
     if (!$booking) {
+        $pdo->rollBack();
         drade_log_error('webhook booking not found: ' . $reference);
         http_response_code(200);
         echo 'ok';
@@ -133,6 +108,7 @@ try {
 
     // Amount must match exactly (both are integer kobo).
     if ($amount !== (int) $booking['amount_kobo'] || strtoupper((string) $booking['currency']) !== 'NGN') {
+        $pdo->rollBack();
         drade_log_error('webhook amount/currency mismatch for ' . $reference);
         http_response_code(200);
         echo 'ok';
@@ -148,12 +124,24 @@ try {
         $reference
     );
     if ($conflict !== []) {
+        $pdo->rollBack();
         $detail = isset($conflict['error'])
             ? 'day-state check failed: ' . $conflict['error']
             : 'day conflict: ' . (string) ($conflict['reference'] ?? 'seats');
         drade_log_error('webhook paid-flip blocked for ' . $reference . ' (' . $detail . ')');
         // Leave confirmed + hold intact; flag for manual action via the audit row.
         drade_audit('payment_verified', 'booking', (int) $booking['id'], 'NOT flipped: ' . $detail);
+        http_response_code(200);
+        echo 'ok';
+        exit;
+    }
+
+    $eventInsert = $pdo->prepare(
+        'INSERT IGNORE INTO webhook_events (gateway, event_id, payload_sha256) VALUES (:gateway, :event_id, :payload)'
+    );
+    $eventInsert->execute([':gateway' => $gateway, ':event_id' => $eventId, ':payload' => $payloadSha]);
+    if ($eventInsert->rowCount() === 0) {
+        $pdo->rollBack();
         http_response_code(200);
         echo 'ok';
         exit;
@@ -175,6 +163,7 @@ try {
             ':gateway_ref' => $reference,
             ':id'          => (int) $booking['id'],
         ]);
+        $pdo->commit();
 
         // Payment resolves the hold: record the verified flip for the audit trail.
         drade_audit('payment_verified', 'booking', (int) $booking['id'], $reference);
@@ -201,9 +190,17 @@ try {
         } catch (Throwable $e) {
             drade_log_error('webhook confirmation email failed: ' . $e->getMessage());
         }
+    } else {
+        $pdo->commit();
     }
 } catch (Throwable $e) {
+    if (isset($pdo) && $pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
     drade_log_error('webhook processing error: ' . $e->getMessage());
+    http_response_code(503);
+    echo 'Payment processing temporarily unavailable';
+    exit;
 }
 
 http_response_code(200);

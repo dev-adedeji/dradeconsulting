@@ -136,7 +136,7 @@ try {
   <aside class="sidebar" id="admin-sidebar">
     <div class="sidebar-logo">
       <a href="dashboard.php" aria-label="Drade Consulting admin bookings">
-        <img src="../assets/images/drade-logo-transparent.png" alt="Drade Consulting">
+        <img src="../assets/images/drade-logo-neon-gold.png?v=2" alt="Drade Consulting">
       </a>
     </div>
     <nav class="sidebar-nav" aria-label="Primary">

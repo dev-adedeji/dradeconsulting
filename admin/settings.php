@@ -469,7 +469,7 @@ $activeTab = isset($_GET['tab']) && is_string($_GET['tab']) ? $_GET['tab'] : 'sp
 if (!in_array($activeTab, $validTabs, true)) {
     $activeTab = 'spaces';
 }
-if (in_array($activeTab, ['rates', 'rules'], true)) {
+if (in_array($activeTab, ['rules'], true)) {
     $activeTab = 'spaces';
 }
 
@@ -555,6 +555,7 @@ require __DIR__ . '/partials/header.php';
     // Payments + Notifications tabs removed from the UI; backends stay intact.
     $tabLabels = [
         'spaces' => 'Spaces',
+        'rates'  => 'Rates',
         'staff'  => 'Staff Access',
     ];
   ?>
@@ -724,7 +725,7 @@ require __DIR__ . '/partials/header.php';
         <?php if (!$isAdmin): ?>
           <p class="is-empty">Editing rates is admin-only.</p>
         <?php else: ?>
-          <p class="modal-intro">Set the price for a space. The unit controls how the price is applied to a booking.</p>
+          <p class="modal-intro">Set the price for a space. The unit controls how the price is applied to a booking. Workspace package rows are per-seat totals (for example &ldquo;Workstation 1-week package (per seat)&rdquo;); online booking still charges the published daily rate unless a package booking flow is added.</p>
           <div class="modal-body">
             <form method="post" action="settings.php?tab=rates" class="record-settings-form space-editor">
               <?= drade_csrf_field() ?>

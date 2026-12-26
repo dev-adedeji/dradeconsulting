@@ -3,9 +3,10 @@
  * Drade Consulting - GET api/pricing.php
  *
  * Read-only availability + quote endpoint for the enquiry-first flow.
- * Never charges anything: it reports the venue, its stored price (may be 0 =
- * "on request"), whether a requested slot is free, and any conflicting blocks/
- * overlapping bookings. Nicknamed "pricing" but there is no published price.
+ * Never charges anything: it reports the venue, its stored daily price,
+ * whether a requested slot is free, any conflicting blocks/overlapping
+ * bookings, and the venue's active published rates (e.g. workspace packages).
+ * Pricing is informational only; the booking amount is set by staff later.
  */
 
 declare(strict_types=1);
@@ -64,6 +65,27 @@ if ($date !== '') {
 // Any open day (or seats remaining for the workspace) can take the request.
 $available = $state === null || $state === 'open';
 
+// Active published rates for this venue (e.g. workspace package totals).
+// Wrapped so a missing/absent `rates` table never breaks the quote.
+$rates = [];
+try {
+    $rateStmt = drade_db()->prepare(
+        'SELECT `label`, `price_kobo`, `unit` FROM `rates`'
+        . ' WHERE `venue_id` = :id AND `active` = 1 ORDER BY `price_kobo` ASC'
+    );
+    $rateStmt->execute([':id' => (int) $venue['id']]);
+    foreach ($rateStmt->fetchAll() as $row) {
+        $rates[] = [
+            'label'      => (string) ($row['label'] ?? ''),
+            'price_kobo' => (int) ($row['price_kobo'] ?? 0),
+            'unit'       => (string) ($row['unit'] ?? 'flat'),
+        ];
+    }
+} catch (Throwable $e) {
+    drade_log_error('pricing rates failed: ' . $e->getMessage());
+    $rates = [];
+}
+
 drade_json([
     'ok'    => true,
     'venue' => [
@@ -72,6 +94,8 @@ drade_json([
         'price_kobo' => (int) ($venue['price_kobo'] ?? 0),
         'price_unit' => (string) ($venue['price_unit'] ?? 'flat'),
     ],
+    // Active published rates for this venue (empty when none / table absent).
+    'rates'     => $rates,
     'available' => $available,
     // 'blocked' | 'booked' | 'held' | 'open' (null when no date is supplied).
     'state'     => $state,

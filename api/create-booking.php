@@ -2,10 +2,10 @@
 /**
  * Drade Consulting - POST api/create-booking.php
  *
- * Public booking REQUEST endpoint (enquiry-first; NO charge is taken here).
- * Validates input, checks day availability, inserts a status='new' booking
+ * Public checkout endpoint: creates a short payment hold and returns a payment link.
+ * Validates input, checks day availability, inserts a status='confirmed' booking
  * stamped with the venue's fixed price, and notifies staff + acknowledges the
- * customer. Payment happens later, after staff confirm the booking.
+ * customer. Only server-verified payment marks the booking paid.
  */
 
 declare(strict_types=1);
@@ -108,12 +108,18 @@ if ($amountKobo <= 0) {
     drade_json(['ok' => false, 'error' => 'Pricing for this space is not set yet.'], 422);
 }
 
+// Serialize public availability checks and checkout holds per venue.
+$pdo = drade_db();
+$pdo->beginTransaction();
+$lock = $pdo->prepare('SELECT id FROM venues WHERE id = :id FOR UPDATE');
+$lock->execute([':id' => (int) $venue['id']]);
+
 // ---- Conflict checks --------------------------------------------------------
 $day = drade_venue_day_state((int) $venue['id'], $date);
 if ($day['state'] === 'blocked') {
     drade_json(['ok' => false, 'error' => 'That date is not available; please choose another.'], 409);
 }
-if ($day['state'] === 'booked') {
+if (in_array($day['state'], ['booked', 'held'], true)) {
     drade_json(['ok' => false, 'error' => 'That date is not available; please choose another.'], 409);
 }
 // Seat-based capacity:
@@ -165,7 +171,7 @@ for ($attempt = 0; $attempt < 2; $attempt++) {
             ':notes'          => $notes !== '' ? $notes : null,
             ':amount_kobo'    => $amountKobo,
             ':currency'       => 'NGN',
-            ':status'         => 'new',
+            ':status'         => 'confirmed',
             ':payment_token'  => $paymentToken,
         ]);
         $inserted = true;
@@ -183,6 +189,12 @@ for ($attempt = 0; $attempt < 2; $attempt++) {
 if (!$inserted) {
     drade_json(['ok' => false, 'error' => 'We could not save your request. Please try again.'], 500);
 }
+
+// Unpaid checkout holds expire after fifteen minutes.
+$hold = $pdo->prepare('UPDATE bookings SET hold_expires_at = DATE_ADD(NOW(), INTERVAL 15 MINUTE), price_set_at = NOW() WHERE reference = :ref');
+$hold->execute([':ref' => $reference]);
+$pdo->commit();
+$paymentUrl = rtrim(drade_base_url(), '/') . '/pay.php?ref=' . rawurlencode($reference) . '&t=' . rawurlencode($paymentToken);
 
 // ---- Notifications (guarded; failures must not fail the request) ------------
 $venueName = (string) $venue['name'];
@@ -204,8 +216,8 @@ if ($staffTo !== '') {
             'Purpose'   => $purpose !== '' ? $purpose : '-',
             'Notes'     => $notes !== '' ? $notes : '-',
         ];
-        $html = drade_email_template('New booking request', $rows, 'A new booking request needs review in Admin.');
-        $text = drade_email_text('New booking request', $rows, 'A new booking request needs review in Admin.');
+        $html = drade_email_template('New booking request', $rows, 'A customer has started checkout. Payment is pending with a fifteen-minute hold.');
+        $text = drade_email_text('New booking request', $rows, 'A customer has started checkout. Payment is pending with a fifteen-minute hold.');
         drade_send_mail($staffTo, 'New booking request ' . $reference, $text, $email, $html);
     } catch (Throwable $e) {
         drade_log_error('create-booking staff email failed: ' . $e->getMessage());
@@ -220,7 +232,7 @@ try {
         'Time'      => $timeLabel,
         'Guests'    => (string) $guests,
     ];
-    $intro = 'Thank you for your booking request. We have received it and will email you to confirm availability; the price is fixed.';
+    $intro = 'Your booking is awaiting payment. Complete payment within fifteen minutes to secure your space. Continue securely: ' . $paymentUrl . '';
     $html  = drade_email_template('We received your request', $rows, $intro);
     $text  = drade_email_text('We received your request', $rows, $intro);
     drade_send_mail($email, 'We received your booking request', $text, null, $html);
@@ -231,5 +243,6 @@ try {
 drade_json([
     'ok'        => true,
     'reference' => $reference,
-    'message'   => 'Thank you. We have received your request and will be in touch shortly.',
+    'payment_url' => $paymentUrl,
+    'message' => 'Continue to payment to complete your booking.',
 ]);

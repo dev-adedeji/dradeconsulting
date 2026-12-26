@@ -2,14 +2,14 @@
 /**
  * Drade Consulting - application bootstrap.
  *
- * Loads configuration (preferring the real, server-only config above the
+ * Loads configuration (preferring an explicit environment override, then the server-only config above the
  * webroot), defines shared runtime helpers, and exposes the config through
  * $GLOBALS['drade_config'] so inc/db.php can pick it up. This file must be
  * required before any database, session, or output work happens.
  *
  * Configuration resolution order:
- *   1. dirname(__DIR__, 2) . '/drade-config.php'  (outside the webroot)
- *   2. getenv('DRADE_CONFIG')                      (explicit path override)
+ *   1. getenv('DRADE_CONFIG')                      (explicit path override)
+ *   2. dirname(__DIR__, 2) . '/drade-config.php'  (outside the webroot)
  *   3. __DIR__ . '/config.sample.php'              (placeholders only)
  *
  * If only the placeholder sample is available we still define the helpers,
@@ -38,10 +38,11 @@ function drade_config(): array
     $outside = dirname(__DIR__, 2) . '/drade-config.php';
     $envPath = getenv('DRADE_CONFIG');
 
-    $candidates = [$outside];
+    $candidates = [];
     if (is_string($envPath) && $envPath !== '') {
         $candidates[] = $envPath;
     }
+    $candidates[] = $outside;
 
     foreach ($candidates as $path) {
         if (is_file($path)) {
@@ -171,16 +172,18 @@ function drade_secure_session_start(): void
 
     // Cookie + session ini must be set before session_start(); keys here are
     // the ini names (secure/httponly/samesite), not the cookie_* aliases.
-    // Site is HTTPS-only (.htaccess forces it), so always mark secure.
+    // Production requires HTTPS; PHP's loopback demo server runs over HTTP.
+    $loopbackDemo = PHP_SAPI === 'cli-server'
+        && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true);
     if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
         ini_set('session.use_strict_mode', '1');
         ini_set('session.cookie_httponly', '1');
         ini_set('session.cookie_samesite', 'Lax');
-        ini_set('session.cookie_secure', '1');
+        ini_set('session.cookie_secure', $loopbackDemo ? '0' : '1');
         session_set_cookie_params([
             'lifetime' => 0,
             'path'     => '/',
-            'secure'   => true,
+            'secure'   => !$loopbackDemo,
             'httponly' => true,
             'samesite' => 'Lax',
         ]);

@@ -33,7 +33,7 @@ button,input,select,textarea{font:inherit}
 button{cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 .admin-header{padding:11px max(30px,calc((100vw - 1180px)/2));display:flex;align-items:center;justify-content:space-between;gap:25px;background:#20242a}
-.admin-header img{width:132px;height:65px;object-fit:contain}
+.admin-header img{width:auto;height:56px;max-width:180px;object-fit:contain}
 .admin-header span{letter-spacing:.2em;font-size:10px;font-weight:800;color:#efcf89}
 .admin-foot{font-size:11px;text-align:center;padding:22px;color:#c9c4b4;background:#20242a}
 .eyebrow{font-size:10px;letter-spacing:.24em;color:#ac833e;font-weight:800}

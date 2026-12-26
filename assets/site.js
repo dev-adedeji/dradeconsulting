@@ -10,7 +10,7 @@
   const toast = $('#siteToast');
   let previousFocus = null;
   const venues = {
-    training: { name: 'Training & Conference Hall', image: 'assets/images/training.jpg', purposes: ['Professional training','Seminar / workshop','Conference / presentation','Business meeting','Capacity-building programme','Other'] },
+    training: { name: 'Training & Conference Hall', image: 'assets/images/training-conference.jpg', purposes: ['Professional training','Seminar / workshop','Conference / presentation','Business meeting','Capacity-building programme','Other'] },
     workspace: { name: 'Library & Shared Workspace', image: 'assets/images/workspace.jpg', purposes: ['Remote work','Studying / reading','Freelance work','Quiet desk work','Small study group','Other'] },
     outdoor: { name: 'Outdoor Event & Garden Space', image: 'assets/images/outdoor_1.png', purposes: ['Small party / celebration','Get-together','Outdoor business meeting','Outdoor training','Networking event','Other'] }
   };
@@ -19,7 +19,7 @@
   const showToast = (message) => { toast.textContent = message; toast.hidden = false; window.setTimeout(() => toast.hidden = true, 5200); };
   // Fixed price line in the popup: rendered from the read-only pricing endpoint.
   const priceEl = $('#bookingPrice');
-  const price = { kobo: 0, unit: 'day', seats: false, state: null, available: null, onRequest: false };
+  const price = { kobo: 0, unit: 'day', seats: false, state: null, available: null, onRequest: false, rates: [] };
   // Whole naira uses no decimals; fractional naira keeps two.
   function formatNaira(amountNgn) {
     const whole = Math.abs(amountNgn - Math.round(amountNgn)) < 0.005;
@@ -53,6 +53,27 @@
       const note = document.createElement('span'); note.className = 'booking-price-note'; note.textContent = 'Not available on that date';
       priceEl.append(note);
     }
+    // Workspace packages are informational only; daily booking is unchanged.
+    if (price.seats && bookingForm && price.rates.length) {
+      const guestInput = $('[name="guests"]', bookingForm);
+      const seats = Math.max(0, Math.floor(Number(guestInput && guestInput.value) || 0));
+      const block = document.createElement('div'); block.className = 'booking-price-packages';
+      const heading = document.createElement('span'); heading.className = 'booking-price-packages-title'; heading.textContent = 'Workstation packages (per seat)';
+      block.append(heading);
+      price.rates.forEach(rate => {
+        const row = document.createElement('span'); row.className = 'booking-price-package';
+        const label = document.createElement('span'); label.className = 'booking-price-package-label'; label.textContent = rate.label;
+        const amount = document.createElement('b'); amount.textContent = formatNaira((Number(rate.price_kobo) || 0) / 100);
+        row.append(label, document.createTextNode(' '), amount);
+        if (seats > 1) {
+          row.append(document.createTextNode(' — ' + formatNaira(((Number(rate.price_kobo) || 0) / 100) * seats) + ' for ' + seats + ' seats'));
+        }
+        block.append(row);
+      });
+      const packageNote = document.createElement('span'); packageNote.className = 'booking-price-packages-note'; packageNote.textContent = 'Contact us to book a package.';
+      block.append(packageNote);
+      priceEl.append(block);
+    }
   }
   // Submit is disabled only for "price on request"; failures keep it enabled.
   function setOnRequest(on) {
@@ -78,10 +99,12 @@
       price.seats = String(out.venue.key || '') === 'workspace';
       price.state = out.state || null;
       price.available = out.available;
+      price.rates = Array.isArray(out.rates) ? out.rates : [];
       setOnRequest(price.kobo <= 0);
     } catch (err) {
       if (seq !== pricingSeq) return;
       price.kobo = 0;
+      price.rates = [];
       setOnRequest(false); // Fail open: never block an enquiry.
     }
     renderPrice();
@@ -334,7 +357,7 @@
     const successPanel=$('#bookingSuccess'); if(successPanel) successPanel.hidden=true; // Hide old success on new submit
     const submitBtn = bookingForm.querySelector('.booking-submit');
     const submitHtml = submitBtn ? submitBtn.innerHTML : '';
-    if (submitBtn) { submitBtn.disabled = true; submitBtn.classList.add('is-loading'); submitBtn.innerHTML = 'Sending request&hellip; <span class="btn-spinner" aria-hidden="true"></span>'; }
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.classList.add('is-loading'); submitBtn.innerHTML = 'Preparing payment&hellip; <span class="btn-spinner" aria-hidden="true"></span>'; }
     const payload = formObject(bookingForm); // Fields already use API names.
     payload.consent = !!payload.consent;
     try {
