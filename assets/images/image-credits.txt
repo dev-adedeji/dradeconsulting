@@ -4,3 +4,11 @@ Photo ID: 15441275
 Source: https://www.pexels.com/photo/15441275/
 License: https://www.pexels.com/license/
 Optimized from the supplied portrait photograph; displayed with responsive cover positioning.
+
+abuja-toll-gate-hero.jpg
+City Gate Abuja (Toll Gate) — Stuffedbox NG, Pexels License
+Photo ID: 16237519
+Source: https://www.pexels.com/photo/clear-sky-over-abuja-city-gate-16237519/
+License: https://www.pexels.com/license/
+Cropped from the portrait photograph to a 1600 x 844 hero; the City Gate and "YOU ARE WELCOME" sign retained; JPEG optimized.
+Responsive cover position: desktop center 46%; mobile (up to 560px) 41% 46%.

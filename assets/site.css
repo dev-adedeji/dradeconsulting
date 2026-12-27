@@ -313,6 +313,34 @@ dialog::backdrop{background:rgba(32,36,42,.45);backdrop-filter:blur(3px);-webkit
 .booking-success-cta{margin-top:22px}
 .booking-success-cta .button{width:100%;justify-content:space-between}
 
+/* ---------- booking package / date-range controls (popup + reserve.php) ---------- */
+.booking-dialog{overflow-x:clip}
+:is(.booking-form-wrap,#reserveForm) .booking-policy{border-left:3px solid var(--accent);background:#faf4e4;color:var(--ink2);font-size:11px;line-height:1.65;padding:9px 12px;margin:0 0 14px}
+#reserveForm .booking-policy{border-left-color:var(--accent);background:#fff;border:1px solid var(--line);font-size:12px;padding:12px 14px;margin:0 0 18px}
+.booking-form-grid label>select[data-field="package"]{font-weight:700}
+.booking-field-hint{display:block;margin-top:5px;font-size:10px;line-height:1.5;font-weight:400;color:var(--muted);letter-spacing:normal;text-transform:none}
+.booking-field-hint:empty{display:none}
+#reserveForm .booking-field-hint{font-size:11px}
+.booking-form-grid input[readonly],.booking-form-grid input[aria-readonly]{background:#f4f1ea;color:var(--ink2);cursor:not-allowed}
+.booking-form-grid input.is-package-locked{background:#f4f1ea;color:var(--ink2);cursor:not-allowed}
+.booking-form-grid label[hidden]{display:none!important}
+.booking-form-grid [data-field="guests-wrap"]>span{display:block}
+:is(#bookingPrice,#reservePrice){display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0 0 16px;padding:12px 14px;background:#fff;border:1px solid var(--line);min-height:1px}
+:is(#bookingPrice,#reservePrice):empty{display:none;padding:0;border:0}
+:is(.booking-quote-head,.booking-quote-meta,.booking-quote-days,.booking-quote-note,.booking-quote-chips){flex-basis:100%}
+.booking-quote-head{font-size:12px;color:var(--ink2)}
+.booking-quote-head b{font-family:var(--font-head);font-size:19px;letter-spacing:-.02em;color:var(--accent-deep);margin-right:2px}
+.booking-quote-meta{font-size:11px;color:var(--muted)}
+.booking-quote-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.booking-chip{display:inline-flex;align-items:center;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border:1px solid #d9c7a0;border-radius:999px;color:#6d5427;background:#fbf3df}
+.booking-chip-package{border-color:#b6c7b2;color:#3d5a3c;background:#eef4ec}
+.booking-chip-savings{border-color:#4e8554;color:#2f5c34;background:#e6f2e9}
+.booking-quote-days{font-size:11px;line-height:1.6;color:var(--ink2)}
+.booking-quote-note{font-size:12px;line-height:1.6;color:#8a5a18;display:flex;gap:9px;align-items:center}
+.booking-quote-note.is-loading{color:var(--muted)}
+.booking-quote-note.is-loading::before{content:'';flex:none;width:13px;height:13px;border:2px solid #d8ddd5;border-top-color:var(--accent);border-radius:50%;animation:btn-spin .8s linear infinite}
+@media (prefers-reduced-motion:reduce){.booking-quote-note.is-loading::before{animation:none}}
+
 /* ---------- toast / reveal ---------- */
 .toast{position:fixed;bottom:24px;right:24px;background:var(--charcoal);color:#f5f5f3;border:1px solid #7fa883;padding:14px 17px;z-index:100;font-size:12px;box-shadow:0 20px 50px rgba(0,0,0,.4);max-width:min(370px,calc(100vw - 36px));border-radius:12px}
 .toast[hidden]{display:none}

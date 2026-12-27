@@ -23,3 +23,18 @@ docs/design-reference/
 node_modules/
 package.json
 package-lock.json
+
+# Local configuration and agent workspace (never commit real secrets)
+/inc/config.php
+.kilo/
+
+# Local demo helper and source imagery/masters (not deployed)
+scripts/start-demo.ps1
+/assets/images/enhanced-previews/
+/assets/images/tour-hall.jpg
+/assets/videos/drade-guided-tour.mp4
+/assets/videos/drade-home-tour.mp4
+/assets/videos/drade-walkthrough.mp4
+/Modern Training and Conference Presentation.png
+/Neon Gold DRADE Consulting Logo new.png
+/Neon Gold DRADE Consulting Logo.png

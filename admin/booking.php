@@ -36,6 +36,73 @@ $loadBooking = static function (PDO $pdo, int $id): ?array {
     return $row === false ? null : $row;
 };
 
+/** Quote the booking's inclusive range (package-aware) with the server engine. */
+$quoteBooking = static function (array $booking): ?array {
+    $venueRow = [
+        'id'         => (int) ($booking['venue_id'] ?? 0),
+        'key'        => (string) ($booking['venue_key'] ?? ''),
+        'price_kobo' => (int) ($booking['price_kobo'] ?? 0),
+        'capacity'   => $booking['capacity'] ?? null,
+    ];
+    $rateId = isset($booking['rate_id']) && $booking['rate_id'] !== null
+        ? (int) $booking['rate_id']
+        : (isset($booking['package_key']) && $booking['package_key'] !== null ? (string) $booking['package_key'] : null);
+    if ($rateId !== null) {
+        // Never fall back to daily pricing for a package row: an unresolvable
+        // package rate aborts the re-price rather than silently dropping it.
+        try {
+            $rate = drade_find_bookable_rate((int) $venueRow['id'], $rateId);
+        } catch (Throwable $e) {
+            drade_log_error('booking rate lookup failed: ' . $e->getMessage());
+            $rate = null;
+        }
+        if ($rate === null) {
+            return null;
+        }
+        $rateId = (int) $rate['id'];
+    }
+    try {
+        $q = drade_quote(
+            $venueRow,
+            (string) ($booking['booking_date'] ?? ''),
+            isset($booking['booking_end_date']) && $booking['booking_end_date'] !== null ? (string) $booking['booking_end_date'] : null,
+            (int) ($booking['guests'] ?? 0),
+            $rateId,
+            DRADE_FULL_DAY_START,
+            DRADE_FULL_DAY_END,
+            (string) ($booking['reference'] ?? '')
+        );
+    } catch (Throwable $e) {
+        drade_log_error('booking quote failed: ' . $e->getMessage());
+        return null;
+    }
+    return is_array($q) && !empty($q['ok']) ? $q : null;
+};
+
+/**
+ * Base amount for confirm/discount, preserving any package snapshot. A package
+ * row is re-quoted through the engine; legacy day rows keep the flat/seat price.
+ *
+ * @return array{base:int,quote:?array,is_package:bool,error:?string}
+ */
+$baseFor = static function (array $booking) use ($quoteBooking): array {
+    $isPackage = isset($booking['package_key']) && $booking['package_key'] !== null && (string) $booking['package_key'] !== '';
+    $rateId    = isset($booking['rate_id']) && $booking['rate_id'] !== null ? (int) $booking['rate_id'] : 0;
+    if ($isPackage || $rateId > 0) {
+        $q = $quoteBooking($booking);
+        if ($q === null) {
+            return ['base' => 0, 'quote' => null, 'is_package' => true, 'error' => 'package'];
+        }
+        return ['base' => (int) $q['total_kobo'], 'quote' => $q, 'is_package' => true, 'error' => null];
+    }
+    $venueRow = ['key' => (string) ($booking['venue_key'] ?? ''), 'id' => (int) $booking['venue_id'], 'price_kobo' => (int) ($booking['price_kobo'] ?? 0), 'capacity' => $booking['capacity']];
+    $base = 0;
+    if (function_exists('drade_venue_amount_kobo')) {
+        $base = (int) drade_venue_amount_kobo($venueRow, (int) ($booking['guests'] ?? 0));
+    }
+    return ['base' => $base, 'quote' => null, 'is_package' => false, 'error' => null];
+};
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!drade_csrf_check()) {
         $_SESSION['flash_error'] = 'Your session expired. Please try again.';
@@ -73,16 +140,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $_SESSION['flash_error'] = 'This booking can no longer be confirmed.';
                     break;
                 }
-                // Fixed pricing: stamp the venue price at confirm time (§4.3).
-                $venueRow = ['key' => (string) ($current['venue_key'] ?? ''), 'id' => (int) $current['venue_id'], 'price_kobo' => (int) ($current['price_kobo'] ?? 0), 'capacity' => $current['capacity']];
-                $confirmAmount = 0;
-                try {
-                    if (function_exists('drade_venue_amount_kobo')) {
-                        $confirmAmount = (int) drade_venue_amount_kobo($venueRow, (int) ($current['guests'] ?? 0));
-                    }
-                } catch (Throwable $e) {
-                    drade_log_error('confirm amount failed: ' . $e->getMessage());
-                    $confirmAmount = 0;
+                // Fixed pricing: stamp the price at confirm time (§4.3). A
+                // package row is re-quoted through the engine so its snapshot
+                // (label/key/days/basis/catalogue price) is preserved.
+                $base = $baseFor($current);
+                $confirmAmount = (int) $base['base'];
+                if ($base['error'] === 'package') {
+                    $_SESSION['flash_error'] = 'That package is no longer bookable, so this booking cannot be re-priced. Create a new booking with a current package.';
+                    break;
                 }
                 if ($confirmAmount <= 0) {
                     // Never confirm at zero: the space needs a fixed price first.
@@ -93,6 +158,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $holdHours = max(1, (int) drade_setting('payments_hold_expiry_hours', '24'));
                 $stmt = $pdo->prepare(
                     'UPDATE `bookings` SET `status` = :s, `amount_kobo` = :amount,'
+                    . ' `price_set_at` = NOW(),'
                     . ' `hold_expires_at` = DATE_ADD(NOW(), INTERVAL :hours HOUR) WHERE `id` = :id'
                 );
                 // Bind :hours as a real int so it is never interpolated into SQL.
@@ -155,16 +221,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $_SESSION['flash_error'] = 'A discount can only be applied to a new or reviewing booking.';
                     break;
                 }
-                // Base price is always the venue fixed price, never typed by staff.
-                $venueRow = ['key' => (string) ($current['venue_key'] ?? ''), 'id' => (int) $current['venue_id'], 'price_kobo' => (int) ($current['price_kobo'] ?? 0), 'capacity' => $current['capacity']];
-                $baseKobo = (int) drade_venue_amount_kobo($venueRow, (int) ($current['guests'] ?? 0));
+                $dType   = isset($_POST['discount_type']) && is_string($_POST['discount_type']) ? strtolower(trim($_POST['discount_type'])) : 'none';
+                $dValue  = isset($_POST['discount_value']) && is_string($_POST['discount_value']) ? trim($_POST['discount_value']) : '';
+                $dReason = isset($_POST['discount_reason']) && is_string($_POST['discount_reason']) ? drade_sanitize_text($_POST['discount_reason'], 160) : '';
+                // No stacking: a package already carries its catalogue discount.
+                // Only a full-price re-price (no discount) is allowed on a package.
+                $base = $baseFor($current);
+                if ($base['error'] === 'package') {
+                    $_SESSION['flash_error'] = 'That package is no longer bookable, so this booking cannot be re-priced.';
+                    break;
+                }
+                if ($base['is_package'] && ($dType !== 'none' || $dValue !== '')) {
+                    $_SESSION['flash_error'] = 'This booking is on a package, which already includes its catalogue discount. A manual discount cannot be stacked on a package.';
+                    break;
+                }
+                // Base price is always server-computed, never typed by staff.
+                $baseKobo = (int) $base['base'];
                 if ($baseKobo <= 0) {
                     $_SESSION['flash_error'] = 'Pricing for this space is not set yet.';
                     break;
                 }
-                $dType   = isset($_POST['discount_type']) && is_string($_POST['discount_type']) ? strtolower(trim($_POST['discount_type'])) : 'none';
-                $dValue  = isset($_POST['discount_value']) && is_string($_POST['discount_value']) ? trim($_POST['discount_value']) : '';
-                $dReason = isset($_POST['discount_reason']) && is_string($_POST['discount_reason']) ? drade_sanitize_text($_POST['discount_reason'], 160) : '';
                 // Percent capped 0-100; fixed naira capped at the base; net never < 0.
                 $discountKobo = 0;
                 if ($dType === 'percent' && is_numeric($dValue)) {
@@ -330,16 +406,41 @@ $payLink = $payToken !== ''
     ? 'pay.php?ref=' . rawurlencode((string) $booking['reference']) . '&t=' . rawurlencode($payToken)
     : '';
 
-// Advisory day-state conflict check (does not block); only booked/held days warn.
-$conflictState = 'open';
+// Advisory conflict check over the WHOLE inclusive range (does not block). The
+// booking excludes itself, so an existing confirmed/paid range never warns.
+$bookingEndDate = isset($booking['booking_end_date']) && $booking['booking_end_date'] !== null
+    ? (string) $booking['booking_end_date'] : (string) $booking['booking_date'];
+$isPackage      = isset($booking['package_key']) && $booking['package_key'] !== null && (string) $booking['package_key'] !== '';
+$rangeDays      = drade_inclusive_range((string) $booking['booking_date'], $bookingEndDate);
+$rangeDayCount  = $rangeDays !== null ? $rangeDays['days'] : 1;
+$conflictState  = 'open';
+$conflictDate   = null;
 try {
-    $dayState = drade_venue_day_state((int) $booking['venue_id'], (string) $booking['booking_date']);
-    $conflictState = (string) ($dayState['state'] ?? 'open');
+    $rangeCheck = drade_range_availability(
+        [
+            'id'       => (int) $booking['venue_id'],
+            'key'      => (string) ($booking['venue_key'] ?? ''),
+            'capacity' => $booking['capacity'] ?? null,
+        ],
+        (string) $booking['booking_date'],
+        $bookingEndDate,
+        (int) ($booking['guests'] ?? 0),
+        DRADE_FULL_DAY_START,
+        DRADE_FULL_DAY_END,
+        (string) $booking['reference'],
+        false
+    );
+    // Unknown rows (enquiry statuses) still count only for their own reservation
+    // check, which already runs above; an unavailable result is the advisory.
+    if (empty($rangeCheck['available'])) {
+        $conflictState = (string) ($rangeCheck['reason'] ?? 'open');
+        $conflictDate  = $rangeCheck['conflict_date'] !== null ? (string) $rangeCheck['conflict_date'] : null;
+    }
 } catch (Throwable $e) {
-    drade_log_error('booking day_state failed: ' . $e->getMessage());
+    drade_log_error('booking range_state failed: ' . $e->getMessage());
 }
-// A confirmed/paid booking is itself the day consumer: not a conflict.
-$conflict = ($conflictState === 'booked' || $conflictState === 'held')
+// A confirmed/paid booking is itself the range consumer: not a conflict.
+$conflict = ($conflictState === 'blocked' || $conflictState === 'booked' || $conflictState === 'held' || $conflictState === 'seats')
     && !in_array($status, ['confirmed', 'paid'], true);
 
 // WhatsApp click-to-chat (only when enabled and a number is configured).
@@ -424,14 +525,10 @@ $priceSet       = $amountKobo > 0;
 $discountKobo   = (int) ($booking['discount_kobo'] ?? 0);
 $discountReason = (string) ($booking['discount_reason'] ?? '');
 // Fixed base price for this space, used to show "was" and the discount card.
-$baseKobo = 0;
-if (function_exists('drade_venue_amount_kobo')) {
-    $baseKobo = (int) drade_venue_amount_kobo(
-        ['key' => (string) ($booking['venue_key'] ?? ''), 'id' => (int) ($booking['venue_id'] ?? 0), 'price_kobo' => (int) ($booking['price_kobo'] ?? 0), 'capacity' => $booking['capacity'] ?? null],
-        (int) ($booking['guests'] ?? 0)
-    );
-}
-$canDiscount    = in_array($status, ['new', 'reviewing'], true) && $baseKobo > 0;
+// Package rows use the package-aware price (never silent daily fallback).
+$baseInfo = $baseFor($booking);
+$baseKobo = (int) $baseInfo['base'];
+$canDiscount    = in_array($status, ['new', 'reviewing'], true) && $baseKobo > 0 && !$baseInfo['is_package'];
 // Admin-only discount UI; mirrors the header's role flag from the session.
 $isAdmin = ((string) (drade_admin_user()['role'] ?? 'staff')) === 'admin';
 $bookingPrimary = null; // which action the rail emphasises for this status
@@ -469,6 +566,17 @@ $guestsCount = (int) ($booking['guests'] ?? 0);
 $guestsLabel = $guestsCount === 1 ? 'guest' : 'guests';
 $startTime   = drade_h(substr((string) ($booking['start_time'] ?? ''), 0, 5));
 $endTime     = drade_h(substr((string) ($booking['end_time'] ?? ''), 0, 5));
+// Inclusive range label: single day vs "start → end · N days".
+$rangeLabel = $bookingEndDate === (string) $booking['booking_date']
+    ? (string) $booking['booking_date']
+    : (string) $booking['booking_date'] . ' → ' . $bookingEndDate;
+$rangeDaysLabel = $rangeDayCount === 1 ? '1 day' : $rangeDayCount . ' days';
+$packageLabel   = $isPackage ? (string) ($booking['package_label'] ?? ($booking['package_key'] ?? 'Package')) : '';
+$packageDaysVal = isset($booking['package_days']) && $booking['package_days'] !== null ? (int) $booking['package_days'] : null;
+$billingBasisVal = isset($booking['billing_basis']) && $booking['billing_basis'] !== null ? (string) $booking['billing_basis'] : '';
+$billingBasisLabel = $billingBasisVal === 'per_seat' ? 'Per seat' : ($billingBasisVal === 'flat' ? 'Flat (whole venue)' : '');
+$packagePriceVal = isset($booking['package_price_kobo']) && $booking['package_price_kobo'] !== null ? (int) $booking['package_price_kobo'] : null;
+$fullDay = $startTime === '00:00' && $endTime === '23:59';
 ?>
 
 <p class="booking-back"><a href="dashboard.php">&larr; Back to all bookings</a></p>
@@ -509,12 +617,16 @@ $shareLink = $flashLink !== '' ? $flashLink : $payLink;
           <p class="booking-when">
             <?= drade_h((string) ($booking['venue_name'] ?? '')) ?>
             <span class="booking-when-sep" aria-hidden="true">&middot;</span>
-            <?= drade_h((string) ($booking['booking_date'] ?? '')) ?>
+            <?= drade_h($rangeLabel) ?>
+            <?php if ($rangeDayCount > 1): ?><span class="booking-when-sep" aria-hidden="true">&middot;</span><?= drade_h($rangeDaysLabel) ?><?php endif; ?>
             <span class="booking-when-sep" aria-hidden="true">&middot;</span>
-            <?= $startTime ?>&ndash;<?= $endTime ?>
+            <?= $fullDay ? 'Full day' : $startTime . '&ndash;' . $endTime ?>
             <span class="booking-when-sep" aria-hidden="true">&middot;</span>
             <?= $guestsCount ?> <?= $guestsLabel ?>
           </p>
+          <?php if ($isPackage): ?>
+            <p class="booking-package-tag"><span class="badge badge-gold">Package</span> <?= drade_h($packageLabel) ?><?= $packageDaysVal !== null ? ' · ' . (int) $packageDaysVal . ' days' : '' ?></p>
+          <?php endif; ?>
         </div>
         <div class="booking-state">
           <span class="status-pill <?= drade_h($pillClass) ?>"><?= drade_h($status) ?></span>
@@ -534,8 +646,10 @@ $shareLink = $flashLink !== '' ? $flashLink : $payLink;
     <?php if ($conflict): ?>
       <!-- Day-state warning stays prominent, directly under the header band. -->
       <div class="conflict">
-        Heads up: another booking already <?= $conflictState === 'held' ? 'holds' : 'takes' ?> this whole day
-        for this space, so confirming would double-book it.
+        Heads up: another booking already
+        <?= $conflictState === 'blocked' ? 'blocks' : ($conflictState === 'held' ? 'holds' : ($conflictState === 'seats' ? 'fills the seats on' : 'takes')) ?>
+        <?= $rangeDayCount > 1 ? 'part of this range' : 'this whole day' ?>
+        for this space<?= $conflictDate !== null ? ' (' . drade_h($conflictDate) . ')' : '' ?>, so confirming would double-book it.
       </div>
     <?php endif; ?>
 
@@ -557,8 +671,8 @@ $shareLink = $flashLink !== '' ? $flashLink : $payLink;
       <div class="booking-group">
         <h3 class="booking-group-title">Schedule</h3>
         <div class="record-info booking-info">
-          <div><b>Date</b><?= drade_h((string) ($booking['booking_date'] ?? '')) ?></div>
-          <div><b>Time</b><?= $startTime ?>&ndash;<?= $endTime ?></div>
+          <div><b>Dates</b><?= drade_h($rangeLabel) ?> <span class="is-empty">(<?= drade_h($rangeDaysLabel) ?>, inclusive)</span></div>
+          <div><b>Time</b><?= $fullDay ? 'Full day (00:00–23:59)' : $startTime . '&ndash;' . $endTime ?></div>
           <div><b>Created</b><?= drade_h((string) ($booking['created_at'] ?? '')) ?></div>
           <div><b>Updated</b><?= drade_h((string) ($booking['updated_at'] ?? '')) ?></div>
         </div>
@@ -577,6 +691,13 @@ $shareLink = $flashLink !== '' ? $flashLink : $payLink;
           <div><b>Fixed price</b><?= $baseKobo > 0 ? drade_h(drade_money_display($baseKobo, $currency)) : '<span class="is-empty">&mdash;</span>' ?></div>
           <?php if ($discountKobo > 0): ?>
           <div><b>Discount</b>&minus;<?= drade_h(drade_money_display($discountKobo, $currency)) ?><?= $discountReason !== '' ? ' (' . drade_h($discountReason) . ')' : '' ?></div>
+          <?php endif; ?>
+          <?php if ($isPackage): ?>
+          <!-- Frozen package snapshot (never recomputed after booking). -->
+          <div><b>Package</b><?= drade_h($packageLabel) ?></div>
+          <div><b>Package duration</b><?= $packageDaysVal !== null ? (int) $packageDaysVal . ' days' : '<span class="is-empty">&mdash;</span>' ?></div>
+          <div><b>Billing basis</b><?= $billingBasisLabel !== '' ? drade_h($billingBasisLabel) : '<span class="is-empty">&mdash;</span>' ?></div>
+          <div><b>Catalogue price</b><?= $packagePriceVal !== null ? drade_h(drade_money_display($packagePriceVal, $currency)) : '<span class="is-empty">&mdash;</span>' ?><?= $billingBasisVal === 'per_seat' ? ' / seat' : '' ?></div>
           <?php endif; ?>
         </div>
       </div>
@@ -685,6 +806,12 @@ $shareLink = $flashLink !== '' ? $flashLink : $payLink;
           <?php else: ?>
             <p class="smallprint">Your account cannot apply a discount.</p>
           <?php endif; ?>
+        </section>
+      <?php elseif ($baseInfo['is_package'] && in_array($status, ['new', 'reviewing'], true)): ?>
+        <!-- No stacking: the package already carries its catalogue discount. -->
+        <section class="record-detail booking-discount-card">
+          <h4 class="booking-card-title">Package pricing</h4>
+          <p class="smallprint">This booking is on a package (<strong><?= drade_h($packageLabel) ?></strong>), which already includes its catalogue discount. A manual discount cannot be stacked on a package.</p>
         </section>
       <?php endif; ?>
 

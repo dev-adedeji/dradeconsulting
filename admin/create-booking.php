@@ -1,14 +1,26 @@
 <?php
 /**
- * Drade Consulting - admin "Create discounted booking" page.
+ * Drade Consulting - admin "Create booking" page.
  *
- * Staff and admin creation of a booking on a customer's behalf: the narrow return of
- * "Confirm" (Q6). Both authenticated roles may use this page. It validates the same fields as the
- * public endpoint, checks the day with drade_venue_day_state(), stamps the
- * venue's fixed price, applies a discount (percent or fixed naira) and inserts
- * the booking as confirmed with a payment hold, so the existing generate_link
- * action can issue the payment link. Pricing is never typed by hand here - only
- * the discount is entered.
+ * Staff and admin creation of a booking on a customer's behalf (the narrow
+ * return of "Confirm"). Both authenticated roles may use this page. The engine
+ * is the same one the public checkout uses:
+ *
+ *   - drade_quote() is the ONLY source of dates, duration, package snapshot and
+ *     money. Client amounts, prices, bases and end dates are never trusted.
+ *   - The quote (and therefore the range-availability check over every
+ *     inclusive date) runs while holding a venue row lock (SELECT ... FOR UPDATE)
+ *     in the same transaction as the insert, exactly like api/create-booking.php,
+ *     so a concurrent public booking cannot slip in between check and insert.
+ *   - Non-workspace venues are full-day exclusive bookings (00:00:00-23:59:59);
+ *     workspace is per-seat per day. Package rates DERIVE the end date from the
+ *     package duration and are always stored as full-day spans.
+ *   - A selected package carries a catalogue discount: stacking a manual
+ *     discretionary discount on top is refused (clear error). Manual discounts
+ *     remain available for day/range bookings and require a reason.
+ *
+ * Booking is created as confirmed with a payment-hold window so the existing
+ * generate_link action can issue the payment link.
  */
 
 declare(strict_types=1);
@@ -22,7 +34,7 @@ require_once __DIR__ . '/../inc/db.php';
 // Both staff and admins may create bookings with discounts.
 drade_require_admin_role('admin', 'staff');
 
-$adminTitle  = 'Create discounted booking';
+$adminTitle  = 'Create booking';
 $adminActive = 'bookings';
 
 $pdo = drade_db();
@@ -37,7 +49,7 @@ if (is_array($adminUser) && isset($adminUser['id'])) {
  * Apply the discount to a fixed base amount. Percent is capped at 0-100; fixed
  * naira is capped at the base. Returns discount in kobo and the net amount.
  *
- * @return array{v_percent:?int,v_fixed:?int,invalid:bool,discount_kobo:int,amount_kobo:int}
+ * @return array{discount_kobo:int,amount_kobo:int,invalid:bool}
  */
 $computeDiscount = static function (string $type, string $valueRaw, int $baseKobo): array {
     $out = ['discount_kobo' => 0, 'amount_kobo' => $baseKobo, 'invalid' => false];
@@ -74,61 +86,82 @@ $computeDiscount = static function (string $type, string $valueRaw, int $baseKob
     return $out;
 };
 
-// ---- POST: validate, insert, redirect (PRG) ---------------------------------
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+// ---- POST: validate, quote under lock, insert, redirect (PRG) ----------------
+if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!drade_csrf_check()) {
         $_SESSION['flash_error'] = 'Your session expired. Please try again.';
         header('Location: dashboard.php?create=1');
         exit;
     }
 
-    // Keep submitted values so the form can be re-shown with the error.
+    // Keep submitted values so the form can be re-shown with the error. The
+    // slot times exist only for a legacy enquiry flow; new bookings are
+    // always full-day and the engine sets start_time/end_time authoritatively.
     $old = [
-        'venue'    => isset($_POST['venue']) ? strtolower(trim((string) $_POST['venue'])) : '',
-        'date'     => isset($_POST['date']) ? trim((string) $_POST['date']) : '',
-        'start'    => isset($_POST['start']) ? trim((string) $_POST['start']) : '',
-        'end'      => isset($_POST['end']) ? trim((string) $_POST['end']) : '',
+        'venue'    => isset($_POST['venue']) && is_string($_POST['venue']) ? strtolower(trim($_POST['venue'])) : '',
+        'start_date' => isset($_POST['start_date']) && is_string($_POST['start_date']) ? trim($_POST['start_date']) : '',
+        'end_date' => isset($_POST['end_date']) && is_string($_POST['end_date']) ? trim($_POST['end_date']) : '',
+        'package'  => isset($_POST['package']) && is_string($_POST['package']) ? trim($_POST['package']) : '',
+        'start'    => isset($_POST['start']) && is_string($_POST['start']) ? trim($_POST['start']) : '',
+        'end'      => isset($_POST['end']) && is_string($_POST['end']) ? trim($_POST['end']) : '',
         'guests'   => isset($_POST['guests']) ? (int) $_POST['guests'] : 0,
-        'name'     => isset($_POST['name']) ? drade_sanitize_text((string) $_POST['name'], 100) : '',
-        'email'    => isset($_POST['email']) ? trim((string) $_POST['email']) : '',
-        'phone'    => isset($_POST['phone']) ? drade_sanitize_text((string) $_POST['phone'], 35) : '',
-        'purpose'  => isset($_POST['purpose']) ? drade_sanitize_text((string) $_POST['purpose'], 120) : '',
-        'notes'    => isset($_POST['notes']) ? drade_sanitize_text((string) $_POST['notes'], 2000) : '',
-        'd_type'   => isset($_POST['discount_type']) ? strtolower(trim((string) $_POST['discount_type'])) : 'none',
-        'd_value'  => isset($_POST['discount_value']) ? trim((string) $_POST['discount_value']) : '',
-        'd_reason' => isset($_POST['discount_reason']) ? drade_sanitize_text((string) $_POST['discount_reason'], 160) : '',
+        'name'     => isset($_POST['name']) && is_string($_POST['name']) ? drade_sanitize_text($_POST['name'], 100) : '',
+        'email'    => isset($_POST['email']) && is_string($_POST['email']) ? trim($_POST['email']) : '',
+        'phone'    => isset($_POST['phone']) && is_string($_POST['phone']) ? drade_sanitize_text($_POST['phone'], 35) : '',
+        'purpose'  => isset($_POST['purpose']) && is_string($_POST['purpose']) ? drade_sanitize_text($_POST['purpose'], 120) : '',
+        'notes'    => isset($_POST['notes']) && is_string($_POST['notes']) ? drade_sanitize_text($_POST['notes'], 2000) : '',
+        'd_type'   => isset($_POST['discount_type']) && is_string($_POST['discount_type']) ? strtolower(trim($_POST['discount_type'])) : 'none',
+        'd_value'  => isset($_POST['discount_value']) && is_string($_POST['discount_value']) ? trim($_POST['discount_value']) : '',
+        'd_reason' => isset($_POST['discount_reason']) && is_string($_POST['discount_reason']) ? drade_sanitize_text($_POST['discount_reason'], 160) : '',
     ];
 
     $err = static function (string $message) use ($old): void {
         // Stash the form so the GET re-renders it with the message.
-        $_SESSION['create_booking_old']     = $old;
-        $_SESSION['create_booking_error']   = $message;
+        $_SESSION['create_booking_old']   = $old;
+        $_SESSION['create_booking_error'] = $message;
         header('Location: dashboard.php?create=1');
         exit;
     };
 
-    // ---- Same validation rules as api/create-booking.php:116-168 -----------
+    // ---- Venue (must be an active, known space) -----------------------------
     $venue = drade_venue_by_key($old['venue']);
-    if ($venue === null) {
+    if ($venue === null || (int) ($venue['active'] ?? 0) !== 1) {
         $err('Please choose a valid space.');
     }
 
-    // drade_valid_date() also rejects past dates.
-    if (!drade_valid_date($old['date'])) {
-        $err('Please choose a valid date.');
+    // ---- Dates: drade_valid_date() also rejects past dates ------------------
+    if (!drade_valid_date($old['start_date'])) {
+        $err('Please choose a valid start date.');
     }
-    if (!drade_valid_time($old['start'])) {
-        $err('Please enter a valid start time.');
+    $requestedEnd = $old['end_date'] !== '' ? $old['end_date'] : $old['start_date'];
+    if (!drade_valid_date($requestedEnd)) {
+        $err('Please choose a valid end date.');
     }
-    if (!drade_valid_time($old['end'])) {
-        $err('Please enter a valid end time.');
+    $spanCheck = drade_inclusive_range($old['start_date'], $requestedEnd);
+    if ($spanCheck === null) {
+        $err('The end date must be on or after the start date.');
     }
-    if (!drade_time_lt($old['start'], $old['end'])) {
-        $err('The end time must be after the start time.');
+
+    // ---- Package selection (optional): resolve against this venue -----------
+    $rateSelection = null;
+    if ($old['package'] !== '') {
+        $rateSelection = drade_find_bookable_rate((int) $venue['id'], $old['package']);
+        if ($rateSelection === null) {
+            $err('That package is not available for this space.');
+        }
     }
-    if ($old['guests'] < 1 || $old['guests'] > 500) {
-        $err('Number of guests must be between 1 and 500.');
+
+    // ---- Guests / seats -----------------------------------------------------
+    $venueKey     = strtolower((string) ($venue['key'] ?? ''));
+    $seatBased    = $venueKey === 'workspace';
+    $capacityRaw  = isset($venue['capacity']) && $venue['capacity'] !== null ? (int) $venue['capacity'] : 0;
+    $seatTotal    = $capacityRaw > 0 ? $capacityRaw : DRADE_DEFAULT_WORKSPACE_SEATS;
+    $maxGuests    = $seatBased ? min(500, $seatTotal) : 500;
+    if ($old['guests'] < 1 || $old['guests'] > $maxGuests) {
+        $err('Number of guests must be between 1 and ' . $maxGuests . '.');
     }
+
+    // ---- Customer details (same rules as api/create-booking.php) -----------
     if (mb_strlen($old['name']) < 2 || mb_strlen($old['name']) > 100) {
         $err('Please enter the customer full name.');
     }
@@ -139,51 +172,128 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $err('Please enter a valid phone number.');
     }
 
-    // ---- Fixed price from the venue (never typed) --------------------------
-    $baseKobo = drade_venue_amount_kobo($venue, $old['guests']);
+    // ---- Authoritative quote + availability UNDER a venue row lock ---------
+    // The lock serialises this create against public checkout for the same
+    // venue so the availability check and the insert cannot race. Any early
+    // exit MUST roll back.
+    $pdo->beginTransaction();
+
+    try {
+        $lock = $pdo->prepare('SELECT `id` FROM `venues` WHERE `id` = :id FOR UPDATE');
+        $lock->execute([':id' => (int) $venue['id']]);
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        drade_log_error('create-booking (admin) venue lock failed: ' . $e->getMessage());
+        $err('We could not check availability. Please try again.');
+    }
+
+    try {
+        // The engine re-checks availability for EVERY inclusive date (and the
+        // package duration) internally; a package derives the end date.
+        $quote = drade_quote(
+            $venue,
+            $old['start_date'],
+            $old['end_date'] !== '' ? $old['end_date'] : null,
+            $old['guests'],
+            $rateSelection !== null ? (int) $rateSelection['id'] : null,
+            DRADE_FULL_DAY_START,
+            DRADE_FULL_DAY_END
+        );
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        drade_log_error('create-booking (admin) quote failed: ' . $e->getMessage());
+        $err('We could not check availability. Please try again.');
+    }
+
+    if (empty($quote['ok'])) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        $err((string) ($quote['error'] ?? 'That request is not valid.'));
+    }
+
+    if (empty($quote['available'])) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        $reason = (string) ($quote['reason'] ?? '');
+        if ($reason === 'seats') {
+            $left = (int) ($quote['seats_min_left'] ?? 0);
+            $err('Only ' . max(0, $left) . ' seat(s) remain on one or more of those days. Choose fewer guests or other dates.');
+        }
+        if ($reason === 'blocked') {
+            $conflict = (string) ($quote['conflict_date'] ?? '');
+            $err('Those dates are not available (blocked' . ($conflict !== '' ? ' on ' . $conflict : '') . '). Please choose another range.');
+        }
+        $err('Those dates are not available; please choose another range.');
+    }
+
+    // ---- Server-computed snapshots (client cannot influence any of these) --
+    $baseKobo      = (int) $quote['total_kobo'];
+    $bookingStart  = (string) $quote['start_date'];
+    $bookingEnd    = (string) $quote['end_date'];
+    $startTime     = (string) $quote['start_time'];
+    $endTime       = (string) $quote['end_time'];
+    $isPackage     = $quote['package_key'] !== null;
+    $packageDays   = $quote['package_days'] !== null ? (int) $quote['package_days'] : null;
+    $billingBasis  = in_array($quote['billing_basis'], ['per_seat', 'flat'], true) ? (string) $quote['billing_basis'] : null;
+    $packagePrice  = $quote['package_price_kobo'] !== null ? (int) $quote['package_price_kobo'] : null;
+    $packageKey    = $quote['package_key'] !== null ? (string) $quote['package_key'] : null;
+    $packageLabel  = $quote['package_label'] !== null ? (string) $quote['package_label'] : null;
+    $rateIdSave    = $quote['rate_id'] !== null ? (int) $quote['rate_id'] : null;
+
     if ($baseKobo <= 0) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
         $err('Pricing for this space is not set yet.');
     }
 
-    // ---- Day-state check (same messages as the public endpoint) ------------
-    $date = $old['date'];
-    $day  = drade_venue_day_state((int) $venue['id'], $date);
-    if (in_array($day['state'], ['blocked', 'booked', 'held'], true)) {
-        $err('That date is not available; please choose another.');
-    }
-    if ($day['seats_total'] !== null) {
-        if ($old['guests'] > ($day['seats_left'] ?? 0)) {
-            $err('Only ' . max(0, (int) $day['seats_left']) . ' seat(s) left on that day.');
+    // ---- Discount: never stacked on a package ------------------------------
+    if ($isPackage && ($old['d_type'] !== 'none' || $old['d_value'] !== '')) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
         }
-    } elseif ($venue['capacity'] !== null && $old['guests'] > (int) $venue['capacity']) {
-        $err('That exceeds the capacity for this space.');
-    }
-    $partialBlock = drade_blocked_slot((int) $venue['id'], $date, $old['start'], $old['end']);
-    if ($partialBlock !== null && ($partialBlock['start_time'] !== null && $partialBlock['end_time'] !== null)) {
-        $err('That time is not available; please choose another.');
+        $err('A package already includes its catalogue discount. Remove the manual discount to continue (extra discounts cannot be stacked on a package).');
     }
 
-    // ---- Discount (the only new pricing input) -----------------------------
-    $disc = $computeDiscount($old['d_type'], $old['d_value'], $baseKobo);
+    $disc = $computeDiscount($isPackage ? 'none' : $old['d_type'], $isPackage ? '' : $old['d_value'], $baseKobo);
     if ($disc['invalid']) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
         $err('Enter a discount between 0 and 100% or a naira amount.');
     }
     $discountKobo = (int) $disc['discount_kobo'];
     $amountKobo   = (int) $disc['amount_kobo'];
-    $reason       = $discountKobo > 0 ? $old['d_reason'] : '';
+    if ($discountKobo > 0 && $old['d_reason'] === '') {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        $err('Please give a reason for the discount.');
+    }
+    $reason = $discountKobo > 0 ? $old['d_reason'] : '';
 
     // ---- Insert (retry once on duplicate reference) ------------------------
     $holdHours = max(1, (int) drade_setting('payments_hold_expiry_hours', '24'));
-    $sql = 'INSERT INTO bookings
-            (reference, venue_id, booking_date, start_time, end_time, guests,
-             customer_name, customer_email, customer_phone, purpose, notes,
-             amount_kobo, discount_kobo, discount_reason, currency, status,
-             payment_token, hold_expires_at)
+    $sql = 'INSERT INTO `bookings`
+            (`reference`, `venue_id`, `booking_date`, `booking_end_date`, `rate_id`,
+             `package_key`, `package_label`, `package_days`, `billing_basis`, `package_price_kobo`,
+             `start_time`, `end_time`, `guests`,
+             `customer_name`, `customer_email`, `customer_phone`, `purpose`, `notes`,
+             `amount_kobo`, `discount_kobo`, `discount_reason`, `currency`, `status`,
+             `payment_token`, `price_set_at`, `hold_expires_at`)
             VALUES
-            (:reference, :venue_id, :booking_date, :start_time, :end_time, :guests,
+            (:reference, :venue_id, :booking_date, :booking_end_date, :rate_id,
+             :package_key, :package_label, :package_days, :billing_basis, :package_price_kobo,
+             :start_time, :end_time, :guests,
              :customer_name, :customer_email, :customer_phone, :purpose, :notes,
              :amount_kobo, :discount_kobo, :discount_reason, :currency, :status,
-             :payment_token, DATE_ADD(NOW(), INTERVAL :hours HOUR))';
+             :payment_token, NOW(), DATE_ADD(NOW(), INTERVAL :hours HOUR))';
 
     $reference = '';
     $newId     = 0;
@@ -196,9 +306,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt = $pdo->prepare($sql);
             $stmt->bindValue(':reference', $reference, PDO::PARAM_STR);
             $stmt->bindValue(':venue_id', (int) $venue['id'], PDO::PARAM_INT);
-            $stmt->bindValue(':booking_date', $date, PDO::PARAM_STR);
-            $stmt->bindValue(':start_time', $old['start'], PDO::PARAM_STR);
-            $stmt->bindValue(':end_time', $old['end'], PDO::PARAM_STR);
+            $stmt->bindValue(':booking_date', $bookingStart, PDO::PARAM_STR);
+            $stmt->bindValue(':booking_end_date', $bookingEnd, PDO::PARAM_STR);
+            $stmt->bindValue(':rate_id', $rateIdSave, $rateIdSave !== null ? PDO::PARAM_INT : PDO::PARAM_NULL);
+            $stmt->bindValue(':package_key', $packageKey, $packageKey !== null ? PDO::PARAM_STR : PDO::PARAM_NULL);
+            $stmt->bindValue(':package_label', $packageLabel, $packageLabel !== null ? PDO::PARAM_STR : PDO::PARAM_NULL);
+            $stmt->bindValue(':package_days', $packageDays, $packageDays !== null ? PDO::PARAM_INT : PDO::PARAM_NULL);
+            $stmt->bindValue(':billing_basis', $billingBasis, $billingBasis !== null ? PDO::PARAM_STR : PDO::PARAM_NULL);
+            $stmt->bindValue(':package_price_kobo', $packagePrice, $packagePrice !== null ? PDO::PARAM_INT : PDO::PARAM_NULL);
+            $stmt->bindValue(':start_time', $startTime, PDO::PARAM_STR);
+            $stmt->bindValue(':end_time', $endTime, PDO::PARAM_STR);
             $stmt->bindValue(':guests', $old['guests'], PDO::PARAM_INT);
             $stmt->bindValue(':customer_name', $old['name'], PDO::PARAM_STR);
             $stmt->bindValue(':customer_email', $old['email'], PDO::PARAM_STR);
@@ -222,17 +339,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($attempt === 0 && ((string) $e->getCode() === '23000' || $e->getCode() === 23000)) {
                 continue;
             }
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             drade_log_error('create-booking (admin) insert failed: ' . $e->getMessage());
             $err('We could not save the booking. Please try again.');
         }
     }
 
     if (!$inserted || $newId <= 0) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        $err('We could not save the booking. Please try again.');
+    }
+
+    // Every inclusive date was re-checked by drade_quote() while this
+    // transaction held the venue row lock, so committing here cannot admit a
+    // range that overlaps another consuming booking or staff block.
+    try {
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        drade_log_error('create-booking (admin) commit failed: ' . $e->getMessage());
         $err('We could not save the booking. Please try again.');
     }
 
     // ---- Audit + activity (fail-safe helpers; never block) ----------------
     drade_audit('booking_status', 'booking', $newId, 'confirmed');
+    if ($packageKey !== null) {
+        drade_audit(
+            'booking_status',
+            'booking',
+            $newId,
+            'package=' . $packageKey . ' days=' . (int) $packageDays
+                . ' catalogue=' . drade_money_display((int) $packagePrice)
+        );
+    }
     if ($discountKobo > 0) {
         $discDetail = 'discount=' . drade_money_display($discountKobo) . ' ' . $reason;
         drade_audit('discount_applied', 'booking', $newId, $discDetail);
@@ -240,8 +385,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     drade_log_activity($newId, $staffId, 'created', $reference);
     drade_log_activity($newId, $staffId, 'status_confirmed');
 
-    $_SESSION['flash_success'] = 'Booking ' . $reference . ' created as confirmed at '
-        . drade_money_display($amountKobo) . '. Generate the payment link below.';
+    $rangeLabel = $bookingStart . ' to ' . $bookingEnd;
+    $packageNote = $packageLabel !== null ? ' Package: ' . $packageLabel . '.' : '';
+    $_SESSION['flash_success'] = 'Booking ' . $reference . ' created as confirmed for ' . $rangeLabel
+        . ' at ' . drade_money_display($amountKobo) . '.' . $packageNote . ' Generate the payment link below.';
     header('Location: booking.php?id=' . $newId);
     exit;
 }

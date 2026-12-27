@@ -294,23 +294,122 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $errors[] = 'That rate no longer exists.';
             }
             if ($errors === []) {
-                // Read the label before deleting so the audit row can name it.
+                // Read the label before any change so the audit row can name it.
                 $rateLabel = '';
-                $getRate = $pdo->prepare('SELECT `label` FROM `rates` WHERE `id` = :id LIMIT 1');
-                $getRate->execute([':id' => $rateId]);
-                $rateRow = $getRate->fetch();
-                if (is_array($rateRow)) {
+                $probe = $pdo->prepare('SELECT `label` FROM `rates` WHERE `id` = :id LIMIT 1');
+                $probe->execute([':id' => $rateId]);
+                $rateRow = $probe->fetch();
+                if (!is_array($rateRow)) {
+                    $errors[] = 'That rate no longer exists.';
+                } else {
                     $rateLabel = (string) ($rateRow['label'] ?? '');
                 }
 
-                $stmt = $pdo->prepare('DELETE FROM `rates` WHERE `id` = :id');
-                $stmt->execute([':id' => $rateId]);
-                if ($stmt->rowCount() === 0) {
-                    $errors[] = 'That rate no longer exists.';
-                } else {
-                    drade_audit('rate_delete', 'rate', $rateId, $rateLabel); // audit deleted rate
-                    $_SESSION['flash_success'] = 'Rate deleted.';
+                // Never delete a rate a booking already references (FK RESTRICT
+                // would fail anyway): deactivate it so history stays intact.
+                if ($errors === []) {
+                    $ref = $pdo->prepare('SELECT COUNT(*) FROM `bookings` WHERE `rate_id` = :id');
+                    $ref->execute([':id' => $rateId]);
+                    if ((int) $ref->fetchColumn() > 0) {
+                        $pdo->prepare('UPDATE `rates` SET `active` = 0, `bookable` = 0 WHERE `id` = :id')
+                            ->execute([':id' => $rateId]);
+                        drade_audit('rate_deactivate', 'rate', $rateId, $rateLabel . ' (referenced by bookings)');
+                        $_SESSION['flash_success'] = 'This rate is used by existing bookings, so it was deactivated (hidden from new bookings) instead of deleted.';
+                        $redirectTab($tab);
+                    }
+
+                    $stmt = $pdo->prepare('DELETE FROM `rates` WHERE `id` = :id');
+                    $stmt->execute([':id' => $rateId]);
+                    if ($stmt->rowCount() === 0) {
+                        $errors[] = 'That rate no longer exists.';
+                    } else {
+                        drade_audit('rate_delete', 'rate', $rateId, $rateLabel); // audit deleted rate
+                        $_SESSION['flash_success'] = 'Rate deleted.';
+                    }
                 }
+            }
+        } elseif ($action === 'update_rate') {
+            // Package-aware rate editor: label/price, plus package bookable /
+            // duration / billing basis for rates that carry a package_key.
+            $rateId = $postInt('rate_id', 0);
+            $probe = $pdo->prepare(
+                'SELECT `id`, `venue_id`, `label`, `package_key`, `duration_days`,'
+                . ' `billing_basis`, `bookable` FROM `rates` WHERE `id` = :id LIMIT 1'
+            );
+            $probe->execute([':id' => $rateId]);
+            $rateNow = $probe->fetch();
+            if (!is_array($rateNow)) {
+                $errors[] = 'That rate no longer exists.';
+            }
+
+            if ($errors === []) {
+                $label     = $postString('label', 120);
+                $priceRaw  = str_replace([',', ' '], '', $postString('price_ngn', 20));
+                $priceKobo = (int) round(((float) $priceRaw) * 100);
+                if ($label === '') {
+                    $errors[] = 'A rate label is required.';
+                }
+                if ($priceRaw === '' || !is_numeric($priceRaw) || $priceKobo < 0) {
+                    $errors[] = 'Enter the price as a number (e.g. 150000).';
+                }
+
+                $hasPackage = isset($rateNow['package_key']) && $rateNow['package_key'] !== null && (string) $rateNow['package_key'] !== '';
+                $bookable   = null;
+                $days       = null;
+                $basis      = null;
+                if ($hasPackage) {
+                    $bookable = $postFlag('bookable');
+                    $days     = $postInt('duration_days', 0, (int) DRADE_MAX_RANGE_DAYS);
+                    $basisIn  = $postString('billing_basis', 12);
+                    if (!in_array($basisIn, ['per_seat', 'flat'], true)) {
+                        $basisIn = 'flat';
+                    }
+                    $basis = $basisIn;
+                    if ($bookable === '1' && ($days < 1 || $priceKobo <= 0)) {
+                        $errors[] = 'A bookable package needs a positive price and a duration of at least 1 day.';
+                    }
+                }
+
+                if ($errors === []) {
+                    if ($hasPackage) {
+                        $stmt = $pdo->prepare(
+                            'UPDATE `rates` SET `label` = :l, `price_kobo` = :p, `bookable` = :b,'
+                            . ' `duration_days` = :d, `billing_basis` = :basis WHERE `id` = :id'
+                        );
+                        $stmt->execute([
+                            ':l' => $label, ':p' => $priceKobo, ':b' => $bookable,
+                            ':d' => $days, ':basis' => $basis, ':id' => $rateId,
+                        ]);
+                    } else {
+                        $stmt = $pdo->prepare(
+                            'UPDATE `rates` SET `label` = :l, `price_kobo` = :p WHERE `id` = :id'
+                        );
+                        $stmt->execute([':l' => $label, ':p' => $priceKobo, ':id' => $rateId]);
+                    }
+                    // Changing basis/duration never re-prices existing bookings:
+                    // their snapshot columns are frozen at booking time.
+                    drade_audit('rate_update', 'rate', $rateId, $label);
+                    $_SESSION['flash_success'] = 'Rate updated. Existing bookings keep their recorded price.';
+                }
+            }
+        } elseif ($action === 'toggle_rate') {
+            // Quick activate/deactivate without deleting (safe for referenced rates).
+            $rateId   = $postInt('rate_id', 0);
+            $toActive = $postFlag('active');
+            $label    = '';
+            $probe = $pdo->prepare('SELECT `label` FROM `rates` WHERE `id` = :id LIMIT 1');
+            $probe->execute([':id' => $rateId]);
+            $row = $probe->fetch();
+            if (!is_array($row)) {
+                $errors[] = 'That rate no longer exists.';
+            } else {
+                $label = (string) ($row['label'] ?? '');
+            }
+            if ($errors === []) {
+                $pdo->prepare('UPDATE `rates` SET `active` = :a WHERE `id` = :id')
+                    ->execute([':a' => $toActive, ':id' => $rateId]);
+                drade_audit('rate_toggle', 'rate', $rateId, $label . ' active=' . $toActive);
+                $_SESSION['flash_success'] = $toActive === '1' ? 'Rate activated.' : 'Rate deactivated.';
             }
         } elseif ($action === 'create_staff') {
             $name  = $postString('name', 120);
@@ -494,6 +593,7 @@ try {
     if ($activeTab === 'rates') {
         $rates = $pdo->query(
             'SELECT r.`id`, r.`venue_id`, r.`label`, r.`price_kobo`, r.`unit`, r.`active`,'
+            . ' r.`package_key`, r.`duration_days`, r.`billing_basis`, r.`bookable`,'
             . ' v.`name` AS venue_name FROM `rates` r'
             . ' INNER JOIN `venues` v ON v.`id` = r.`venue_id`'
             . ' ORDER BY v.`name` ASC, r.`label` ASC'
@@ -686,25 +786,81 @@ require __DIR__ . '/partials/header.php';
         <div class="table-wrap">
           <table class="data-table">
             <thead>
-              <tr><th>Venue</th><th>Label</th><th>Price</th><th>Unit</th><th>Status</th><th></th></tr>
+              <tr><th>Venue</th><th>Label</th><th>Price</th><th>Unit</th><th>Package</th><th>Status</th><th></th></tr>
             </thead>
             <tbody>
               <?php foreach ($rates as $r): ?>
+                <?php
+                  $rHasPkg  = isset($r['package_key']) && $r['package_key'] !== null && (string) $r['package_key'] !== '';
+                  $rDays    = isset($r['duration_days']) && $r['duration_days'] !== null ? (int) $r['duration_days'] : null;
+                  $rBasis   = isset($r['billing_basis']) && $r['billing_basis'] !== null ? (string) $r['billing_basis'] : '';
+                  $rBook    = isset($r['bookable']) ? (int) $r['bookable'] : 0;
+                  $rPriceNgn = number_format(((int) $r['price_kobo']) / 100, 2, '.', '');
+                ?>
                 <tr>
                   <td><?= drade_h((string) $r['venue_name']) ?></td>
                   <td><?= drade_h((string) $r['label']) ?></td>
                   <td class="cell-amount"><?= drade_h(drade_money_display((int) $r['price_kobo'], 'NGN')) ?></td>
                   <td><?= drade_h(ucfirst((string) $r['unit'])) ?></td>
+                  <td>
+                    <?php if ($rHasPkg): ?>
+                      <span class="badge badge-gold"><?= drade_h((string) $r['package_key']) ?></span><br>
+                      <span class="is-empty"><?= $rDays !== null ? (int) $rDays . ' days' : 'no duration' ?><?= $rBasis !== '' ? ' · ' . drade_h($rBasis === 'per_seat' ? 'per seat' : 'flat') : '' ?><?= $rBook === 1 ? ' · bookable' : ' · not bookable' ?></span>
+                    <?php else: ?>
+                      <span class="is-empty">&mdash;</span>
+                    <?php endif; ?>
+                  </td>
                   <td><span class="badge<?= (int) $r['active'] === 1 ? ' badge-gold' : '' ?>"><?= (int) $r['active'] === 1 ? 'Active' : 'Off' ?></span></td>
                   <td>
                     <?php if ($isAdmin): ?>
-                      <form method="post" action="settings.php?tab=rates" class="record-simple-form">
-                        <?= drade_csrf_field() ?>
-                        <input type="hidden" name="action" value="delete_rate">
-                        <input type="hidden" name="tab" value="rates">
-                        <input type="hidden" name="rate_id" value="<?= (int) $r['id'] ?>">
-                        <button class="btn btn-outline btn-sm" type="submit">Delete</button>
-                      </form>
+                      <details class="rate-edit">
+                        <summary class="btn btn-outline btn-sm">Edit</summary>
+                        <form method="post" action="settings.php?tab=rates" class="record-simple-form rate-edit-form">
+                          <?= drade_csrf_field() ?>
+                          <input type="hidden" name="action" value="update_rate">
+                          <input type="hidden" name="tab" value="rates">
+                          <input type="hidden" name="rate_id" value="<?= (int) $r['id'] ?>">
+                          <label>Label
+                            <input type="text" name="label" maxlength="120" required value="<?= drade_h((string) $r['label']) ?>">
+                          </label>
+                          <label>Price (NGN)
+                            <input type="text" name="price_ngn" inputmode="decimal" required value="<?= drade_h($rPriceNgn) ?>">
+                          </label>
+                          <?php if ($rHasPkg): ?>
+                            <label>Duration (days)
+                              <input type="number" name="duration_days" min="1" max="<?= (int) DRADE_MAX_RANGE_DAYS ?>" step="1" value="<?= $rDays !== null ? (int) $rDays : 1 ?>">
+                            </label>
+                            <label>Billing basis
+                              <select name="billing_basis">
+                                <option value="per_seat"<?= $rBasis === 'per_seat' ? ' selected' : '' ?>>Per seat</option>
+                                <option value="flat"<?= $rBasis === 'flat' ? ' selected' : '' ?>>Flat (whole venue)</option>
+                              </select>
+                            </label>
+                            <label class="checkbox-row">
+                              <input type="checkbox" name="bookable" value="1"<?= $rBook === 1 ? ' checked' : '' ?>>
+                              <span>Bookable (selectable as a package)</span>
+                            </label>
+                          <?php endif; ?>
+                          <button class="btn btn-sm" type="submit">Save rate</button>
+                        </form>
+                      </details>
+                      <div class="cell-actions">
+                        <form method="post" action="settings.php?tab=rates" class="record-simple-form">
+                          <?= drade_csrf_field() ?>
+                          <input type="hidden" name="action" value="toggle_rate">
+                          <input type="hidden" name="tab" value="rates">
+                          <input type="hidden" name="rate_id" value="<?= (int) $r['id'] ?>">
+                          <input type="hidden" name="active" value="<?= (int) $r['active'] === 1 ? '0' : '1' ?>">
+                          <button class="btn btn-outline btn-sm" type="submit"><?= (int) $r['active'] === 1 ? 'Deactivate' : 'Activate' ?></button>
+                        </form>
+                        <form method="post" action="settings.php?tab=rates" class="record-simple-form">
+                          <?= drade_csrf_field() ?>
+                          <input type="hidden" name="action" value="delete_rate">
+                          <input type="hidden" name="tab" value="rates">
+                          <input type="hidden" name="rate_id" value="<?= (int) $r['id'] ?>">
+                          <button class="btn btn-outline btn-sm" type="submit" title="Rates used by bookings are deactivated instead of deleted">Delete</button>
+                        </form>
+                      </div>
                     <?php endif; ?>
                   </td>
                 </tr>
@@ -712,7 +868,7 @@ require __DIR__ . '/partials/header.php';
             </tbody>
           </table>
         </div>
-      <?php endif; ?>
+        <p class="help">Packages carry a fixed duration and billing basis. Changing a rate never re-prices existing bookings: each booking keeps its recorded package snapshot. Rates referenced by a booking are deactivated rather than deleted.</p>
     </section>
 
     <!-- Add-rate dialog: same form fields/action/CSRF, now opened from the panel head -->
@@ -764,6 +920,7 @@ require __DIR__ . '/partials/header.php';
       </div>
     </div>
   </div>
+<?php endif; ?>
 
 <?php elseif ($activeTab === 'rules'): ?>
   <div class="settings-panel">

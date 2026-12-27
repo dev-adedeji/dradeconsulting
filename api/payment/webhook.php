@@ -80,91 +80,68 @@ try {
     $currency = strtoupper((string) ($data['currency'] ?? ''));
     $vRef     = (string) ($data['reference'] ?? '');
 
-    if ($status !== 'success' || $vRef !== $reference || $currency !== 'NGN') {
+    // Currency is compared inside the shared paid helper so a non-NGN charge is
+    // recorded as an audited reconciliation event (never silently dropped).
+    if ($status !== 'success' || $vRef !== $reference) {
         drade_log_error('webhook verify mismatch for ' . $reference);
         http_response_code(200);
         echo 'ok';
         exit;
     }
 
-    $pdo = drade_db();
-    $pdo->beginTransaction();
-    $stmt = $pdo->prepare(
-        'SELECT id, reference, status, amount_kobo, currency, customer_email,
-                customer_name, venue_id, booking_date, start_time, end_time,
-                guests, payment_verified_at
-         FROM bookings WHERE reference = :reference LIMIT 1 FOR UPDATE'
-    );
-    $stmt->execute([':reference' => $reference]);
-    $booking = $stmt->fetch();
+    // Shared, locked paid transition. Both the webhook and pay-return call this
+    // so the protections cannot diverge: booking+venue FOR UPDATE, verified
+    // amount/currency, range re-check, pre-paid state guard, guarded UPDATE.
+    $result  = drade_mark_booking_paid($reference, [
+        'amount'    => $amount,
+        'currency'  => $currency,
+        'reference' => $vRef,
+    ], $gateway);
+    $outcome = (string) ($result['outcome'] ?? 'error');
+    $booking = is_array($result['booking'] ?? null) ? $result['booking'] : null;
 
-    if (!$booking) {
-        $pdo->rollBack();
+    if ($outcome === 'mismatch') {
+        // Audited + staff-notified by the helper; booking NOT marked paid.
+        // Non-2xx so Paystack retries (amount/currency could be corrected).
+        http_response_code(503);
+        echo 'Payment requires reconciliation';
+        exit;
+    }
+
+    if ($outcome === 'not_found') {
         drade_log_error('webhook booking not found: ' . $reference);
         http_response_code(200);
         echo 'ok';
         exit;
     }
 
-    // Amount must match exactly (both are integer kobo).
-    if ($amount !== (int) $booking['amount_kobo'] || strtoupper((string) $booking['currency']) !== 'NGN') {
-        $pdo->rollBack();
-        drade_log_error('webhook amount/currency mismatch for ' . $reference);
+    if ($outcome === 'conflict' || $outcome === 'invalid_state') {
+        // Already audited + staff-notified by the helper. Terminal for this
+        // delivery: a conflicting range or a cancelled/refunded/declined row
+        // will never become payable on a retry.
         http_response_code(200);
         echo 'ok';
         exit;
     }
 
-    // Re-check the day excluding this booking: a second payment for the same
-    // hall day (or seats a workspace no longer has) must not auto-flip to paid.
-    $conflict = drade_day_consuming_conflict(
-        (int) $booking['venue_id'],
-        (string) $booking['booking_date'],
-        (int) $booking['guests'],
-        $reference
-    );
-    if ($conflict !== []) {
-        $pdo->rollBack();
-        $detail = isset($conflict['error'])
-            ? 'day-state check failed: ' . $conflict['error']
-            : 'day conflict: ' . (string) ($conflict['reference'] ?? 'seats');
-        drade_log_error('webhook paid-flip blocked for ' . $reference . ' (' . $detail . ')');
-        // Leave confirmed + hold intact; flag for manual action via the audit row.
-        drade_audit('payment_verified', 'booking', (int) $booking['id'], 'NOT flipped: ' . $detail);
-        http_response_code(200);
-        echo 'ok';
+    if ($outcome === 'error') {
+        http_response_code(503);
+        echo 'Payment processing temporarily unavailable';
         exit;
     }
 
-    $eventInsert = $pdo->prepare(
-        'INSERT IGNORE INTO webhook_events (gateway, event_id, payload_sha256) VALUES (:gateway, :event_id, :payload)'
-    );
-    $eventInsert->execute([':gateway' => $gateway, ':event_id' => $eventId, ':payload' => $payloadSha]);
-    if ($eventInsert->rowCount() === 0) {
-        $pdo->rollBack();
-        http_response_code(200);
-        echo 'ok';
-        exit;
-    }
-
-    if ((string) $booking['status'] !== 'paid' || $booking['payment_verified_at'] === null) {
-        $upd = $pdo->prepare(
-            'UPDATE bookings
-             SET status = :status,
-                 gateway = :gateway,
-                 gateway_ref = :gateway_ref,
-                 payment_verified_at = NOW(),
-                 hold_expires_at = NULL
-             WHERE id = :id'
+    // 'paid' (flipped now) or 'already_paid' (idempotent replay).
+    $pdo = drade_db();
+    try {
+        $eventInsert = $pdo->prepare(
+            'INSERT IGNORE INTO webhook_events (gateway, event_id, payload_sha256) VALUES (:gateway, :event_id, :payload)'
         );
-        $upd->execute([
-            ':status'      => 'paid',
-            ':gateway'     => $gateway,
-            ':gateway_ref' => $reference,
-            ':id'          => (int) $booking['id'],
-        ]);
-        $pdo->commit();
+        $eventInsert->execute([':gateway' => $gateway, ':event_id' => $eventId, ':payload' => $payloadSha]);
+    } catch (Throwable $e) {
+        drade_log_error('webhook event record failed: ' . $e->getMessage());
+    }
 
+    if ($outcome === 'paid' && $booking !== null) {
         // Payment resolves the hold: record the verified flip for the audit trail.
         drade_audit('payment_verified', 'booking', (int) $booking['id'], $reference);
 
@@ -174,11 +151,17 @@ try {
 
         // Confirmation email (guarded; must not break the webhook).
         try {
+            $rangeEnd = isset($booking['booking_end_date']) && $booking['booking_end_date'] !== null && $booking['booking_end_date'] !== ''
+                ? (string) $booking['booking_end_date']
+                : (string) $booking['booking_date'];
             $to = (string) ($booking['customer_email'] ?? '');
             if ($to !== '') {
+                $dateLabel = ((string) $booking['booking_date'] === $rangeEnd)
+                    ? (string) $booking['booking_date']
+                    : ((string) $booking['booking_date'] . ' to ' . $rangeEnd);
                 $rows = [
                     'Reference' => $reference,
-                    'Date'      => (string) $booking['booking_date'],
+                    'Date'      => $dateLabel,
                     'Time'      => (string) $booking['start_time'] . ' - ' . (string) $booking['end_time'],
                     'Amount'    => drade_money((int) $booking['amount_kobo']),
                 ];
@@ -190,8 +173,6 @@ try {
         } catch (Throwable $e) {
             drade_log_error('webhook confirmation email failed: ' . $e->getMessage());
         }
-    } else {
-        $pdo->commit();
     }
 } catch (Throwable $e) {
     if (isset($pdo) && $pdo->inTransaction()) {

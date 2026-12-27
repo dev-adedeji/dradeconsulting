@@ -68,6 +68,11 @@ if ($reference !== '' && preg_match('/^[A-Za-z0-9._-]{4,80}$/', $reference)) {
             $venueName = (string) ($booking['venue_name'] ?? '');
             $dateTime  = (string) $booking['booking_date'] . ' at ' . (string) $booking['start_time']
                        . ' - ' . (string) $booking['end_time'];
+            $rangeEnd  = isset($booking['booking_end_date']) && $booking['booking_end_date'] !== null && $booking['booking_end_date'] !== ''
+                       ? (string) $booking['booking_end_date'] : '';
+            if ($rangeEnd !== '' && $rangeEnd > (string) $booking['booking_date']) {
+                $dateTime = (string) $booking['booking_date'] . ' to ' . $rangeEnd . ' (full days)';
+            }
             $amountLabel = drade_money((int) $booking['amount_kobo']);
             // Only reveal booking details when the caller presented a valid token.
             $showSummary = $useToken;
@@ -84,77 +89,62 @@ if ($reference !== '' && preg_match('/^[A-Za-z0-9._-]{4,80}$/', $reference)) {
                     $currency = strtoupper((string) ($data['currency'] ?? ''));
                     $vRef     = (string) ($data['reference'] ?? '');
 
-                    if ($status === 'success'
-                        && $vRef === $reference
-                        && $currency === 'NGN'
-                        && $amount === (int) $booking['amount_kobo']
-                    ) {
-                        // Re-check the day excluding this booking; a second payment
-                        // for the same day must not auto-flip to paid.
-                        $conflict = drade_day_consuming_conflict(
-                            (int) $booking['venue_id'],
-                            (string) $booking['booking_date'],
-                            (int) $booking['guests'],
-                            $reference
-                        );
-                        if ($conflict !== []) {
-                            $detail = isset($conflict['error'])
-                                ? 'day-state check failed: ' . $conflict['error']
-                                : 'day conflict: ' . (string) ($conflict['reference'] ?? 'seats');
-                            drade_log_error('pay-return paid-flip blocked for ' . $reference . ' (' . $detail . ')');
-                            // Leave confirmed + hold intact; flag for manual action.
-                            drade_audit('payment_verified', 'booking', (int) $booking['id'], 'NOT flipped: ' . $detail);
-                            $showRetry = true;
-                        } else {
-                        $upd = $pdo->prepare(
-                            'UPDATE bookings
-                             SET status = :status,
-                                 gateway = :gateway,
-                                 gateway_ref = :gateway_ref,
-                                 payment_verified_at = NOW(),
-                                 hold_expires_at = NULL
-                             WHERE id = :id AND status <> :paid'
-                        );
-                        $upd->execute([
-                            ':status'      => 'paid',
-                            ':gateway'     => 'paystack',
-                            ':gateway_ref' => $reference,
-                            ':id'          => (int) $booking['id'],
-                            ':paid'        => 'paid',
-                        ]);
+                    if ($status === 'success' && $vRef === $reference) {
+                        // Authoritative flip: locked booking+venue, verified amount/
+                        // currency, range re-check and pre-paid state guard all run
+                        // inside the shared helper. No unlocked UPDATE or unlocked
+                        // conflict check happens here anymore.
+                        $result  = drade_mark_booking_paid($reference, [
+                            'amount'    => $amount,
+                            'currency'  => $currency,
+                            'reference' => $vRef,
+                        ], 'paystack');
+                        $outcome = (string) ($result['outcome'] ?? 'error');
 
-                        // Mirror the webhook: payment resolves the hold; record audit.
-                        drade_audit('payment_verified', 'booking', (int) $booking['id'], $reference);
+                        if ($outcome === 'paid') {
+                            // Mirror the webhook: payment resolves the hold; record audit.
+                            drade_audit('payment_verified', 'booking', (int) $booking['id'], $reference);
 
-                        // Mirror webhook activity + admin notice; must not break page.
-                        try {
-                            drade_log_activity((int) $booking['id'], null, 'paid', $amountLabel . ' - ' . $reference);
-                            drade_notify('booking_paid', 'Payment received', $reference, (int) $booking['id']);
-                        } catch (Throwable $e) {
-                            drade_log_error('pay-return activity/notify failed: ' . $e->getMessage());
-                        }
-
-                        try {
-                            $to = (string) ($booking['customer_email'] ?? '');
-                            if ($to !== '') {
-                                $rows = [
-                                    'Reference' => $reference,
-                                    'Venue'     => $venueName,
-                                    'Date'      => (string) $booking['booking_date'],
-                                    'Time'      => (string) $booking['start_time'] . ' - ' . (string) $booking['end_time'],
-                                    'Amount'    => $amountLabel,
-                                ];
-                                $intro = 'We have received your payment. Your booking is confirmed.';
-                                $html  = drade_email_template('Payment received', $rows, $intro);
-                                $text  = drade_email_text('Payment received', $rows, $intro);
-                                drade_send_mail($to, 'Payment received - ' . $reference, $text, null, $html);
+                            // Mirror webhook activity + admin notice; must not break page.
+                            try {
+                                drade_log_activity((int) $booking['id'], null, 'paid', $amountLabel . ' - ' . $reference);
+                                drade_notify('booking_paid', 'Payment received', $reference, (int) $booking['id']);
+                            } catch (Throwable $e) {
+                                drade_log_error('pay-return activity/notify failed: ' . $e->getMessage());
                             }
-                        } catch (Throwable $e) {
-                            drade_log_error('pay-return confirmation email failed: ' . $e->getMessage());
-                        }
 
-                        $success = true;
-                        } // end conflict-free paid flip
+                            try {
+                                $to = (string) ($booking['customer_email'] ?? '');
+                                if ($to !== '') {
+                                    $rows = [
+                                        'Reference' => $reference,
+                                        'Venue'     => $venueName,
+                                        'Date'      => $rangeEnd !== '' && $rangeEnd > (string) $booking['booking_date']
+                                            ? (string) $booking['booking_date'] . ' to ' . $rangeEnd
+                                            : (string) $booking['booking_date'],
+                                        'Time'      => $rangeEnd !== '' && $rangeEnd > (string) $booking['booking_date']
+                                            ? 'Full day'
+                                            : (string) $booking['start_time'] . ' - ' . (string) $booking['end_time'],
+                                        'Amount'    => $amountLabel,
+                                    ];
+                                    $intro = 'We have received your payment. Your booking is confirmed.';
+                                    $html  = drade_email_template('Payment received', $rows, $intro);
+                                    $text  = drade_email_text('Payment received', $rows, $intro);
+                                    drade_send_mail($to, 'Payment received - ' . $reference, $text, null, $html);
+                                }
+                            } catch (Throwable $e) {
+                                drade_log_error('pay-return confirmation email failed: ' . $e->getMessage());
+                            }
+
+                            $success = true;
+                        } elseif ($outcome === 'already_paid') {
+                            // The webhook beat us to the flip.
+                            $success = true;
+                        } else {
+                            // mismatch/conflict/invalid_state are audited + staff-
+                            // notified inside the helper; show the retry page.
+                            $showRetry = true;
+                        }
                     } else {
                         $showRetry = true;
                     }
@@ -196,8 +186,8 @@ $heading = $success ? 'Payment confirmed' : 'Payment not completed';
 <meta name="theme-color" content="#080a0c" />
 <title><?= drade_h($heading) ?> &mdash; Drade Consulting</title>
 <!-- Perf: cache-bust after booking UI refresh -->
-<link rel="stylesheet" href="assets/site.css?v=17" />
-  <link rel="stylesheet" href="assets/modern.css?v=42" />
+<link rel="stylesheet" href="assets/site.css?v=18" />
+  <link rel="stylesheet" href="assets/modern.css?v=43" />
   <script src="assets/modern.js?v=2" defer></script>
 </head>
 <body class="transaction-page">

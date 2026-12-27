@@ -37,22 +37,22 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#080a0c" />
-<!-- SEO: unique title targeting Jabi/Abuja space hire -->
-<title>Book a Training Hall or Shared Workspace in Jabi, Abuja | Drade Consulting</title>
-<meta name="description" content="Reserve a training hall, shared workspace or outdoor event space in Jabi, Abuja. Choose your date, check daily availability and complete payment securely online." />
+<!-- SEO: unique title targeting Utako/Abuja space hire -->
+<title>Book a Training Hall or Shared Workspace in Utako, Abuja | Drade Consulting</title>
+<meta name="description" content="Reserve a training hall, shared workspace or outdoor event space in Utako, Abuja. Choose your date, check daily availability and complete payment securely online." />
 <link rel="canonical" href="https://dradeconsulting.com.ng/reserve.php" />
-<meta property="og:title" content="Book a Space in Jabi, Abuja | Drade Consulting" />
-<meta property="og:description" content="Training hall, shared workspace and outdoor event space hire in Jabi, Abuja." />
+<meta property="og:title" content="Book a Space in Utako, Abuja | Drade Consulting" />
+<meta property="og:description" content="Training hall, shared workspace and outdoor event space hire in Utako, Abuja." />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://dradeconsulting.com.ng/reserve.php" />
 <meta name="csrf-token" content="<?= drade_h($csrf) ?>" />
 <link rel="icon" type="image/jpeg" href="assets/images/drade-logo.jpeg" />
 <!-- Perf: cache-bust after booking UI refresh -->
-<link rel="stylesheet" href="assets/site.css?v=17" />
-  <link rel="stylesheet" href="assets/modern.css?v=42" />
+<link rel="stylesheet" href="assets/site.css?v=18" />
+  <link rel="stylesheet" href="assets/modern.css?v=43" />
   <script src="assets/modern.js?v=2" defer></script>
 <!-- SEO: Service/Offer JSON-LD for the three bookable spaces -->
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"Service","serviceType":"Event venue and workspace hire","name":"Space booking at Drade Consulting","url":"https://dradeconsulting.com.ng/reserve.php","areaServed":{"@type":"City","name":"Abuja"},"provider":{"@type":"ProfessionalService","name":"Drade Consulting","address":{"@type":"PostalAddress","streetAddress":"Plot 891 Olu Awotesu St, Jabi","addressLocality":"Abuja","postalCode":"900108","addressRegion":"Federal Capital Territory","addressCountry":"NG"},"telephone":"+2347055555987","url":"https://dradeconsulting.com.ng/"},"hasOfferCatalog":{"@type":"OfferCatalog","name":"Spaces for booking","itemListElement":[{"@type":"Offer","itemOffered":{"@type":"Service","name":"Training & Conference Hall","serviceType":"Training and conference room hire"},"url":"https://dradeconsulting.com.ng/reserve.php?space=training"},{"@type":"Offer","itemOffered":{"@type":"Service","name":"Library & Shared Workspace","serviceType":"Coworking and study space hire"},"url":"https://dradeconsulting.com.ng/reserve.php?space=workspace"},{"@type":"Offer","itemOffered":{"@type":"Service","name":"Outdoor Event & Garden Space","serviceType":"Outdoor event space hire"},"url":"https://dradeconsulting.com.ng/reserve.php?space=outdoor"}]}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Service","serviceType":"Event venue and workspace hire","name":"Space booking at Drade Consulting","url":"https://dradeconsulting.com.ng/reserve.php","areaServed":{"@type":"City","name":"Abuja"},"provider":{"@type":"ProfessionalService","name":"Drade Consulting","address":{"@type":"PostalAddress","streetAddress":"Plot 891 Olu Awotesu St, Utako","addressLocality":"Abuja","postalCode":"900108","addressRegion":"Federal Capital Territory","addressCountry":"NG"},"telephone":"+2347055555987","url":"https://dradeconsulting.com.ng/"},"hasOfferCatalog":{"@type":"OfferCatalog","name":"Spaces for booking","itemListElement":[{"@type":"Offer","itemOffered":{"@type":"Service","name":"Training & Conference Hall","serviceType":"Training and conference room hire"},"url":"https://dradeconsulting.com.ng/reserve.php?space=training"},{"@type":"Offer","itemOffered":{"@type":"Service","name":"Library & Shared Workspace","serviceType":"Coworking and study space hire"},"url":"https://dradeconsulting.com.ng/reserve.php?space=workspace"},{"@type":"Offer","itemOffered":{"@type":"Service","name":"Outdoor Event & Garden Space","serviceType":"Outdoor event space hire"},"url":"https://dradeconsulting.com.ng/reserve.php?space=outdoor"}]}}</script>
 </head>
 <body class="reserve-page transaction-page">
   <header class="site-header" id="top">
@@ -73,12 +73,12 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
     <section class="section reserve-hero">
       <div class="container" style="max-width:900px;">
         <span class="section-kicker">BOOK &amp; PAY</span>
-        <h1>Book a training hall, workspace or event space in Jabi, Abuja</h1>
-        <p style="color:var(--muted);line-height:1.85;max-width:640px;">Choose your space and date, add your visit details, and pay securely online. Rates apply to the whole day; workspace is priced per seat per day.</p>
+        <h1>Book a training hall, workspace or event space in Utako, Abuja</h1>
+        <p style="color:var(--muted);line-height:1.85;max-width:640px;">Choose a space, a package or a date range, add your visit details, and pay securely online. Rates apply to the whole day; workspace is priced per seat per day.</p>
         <div class="reserve-hero-meta">
           <span><i aria-hidden="true">&#10003;</i> Secure online payment</span>
           <span><i aria-hidden="true">&#10003;</i> No payment until confirmed</span>
-          <span><i aria-hidden="true">&#10003;</i> Jabi, Abuja</span>
+          <span><i aria-hidden="true">&#10003;</i> Utako, Abuja</span>
         </div>
       </div>
     </section>
@@ -88,8 +88,8 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
         <div class="contact-form reserve-card">
           <div class="form-heading">
             <span>BOOKING &amp; PAYMENT</span>
-            <h2 style="margin:9px 0 0;letter-spacing:-.045em;">Choose your space and date</h2>
-            <p>Your date is held for 15 minutes while you complete payment. Successful payment confirms your booking.</p>
+            <h2 style="margin:9px 0 0;letter-spacing:-.045em;">Choose your space, package and dates</h2>
+            <p>Your dates are held for 15 minutes while you complete payment. Successful payment confirms your booking.</p>
           </div>
           <div class="space-selector" role="group" aria-label="Select a space">
             <!-- Rich space cards; keys unchanged for the API -->
@@ -109,19 +109,30 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
               <span class="space-option-cta">Plan an event</span>
             </button>
           </div>
-          <!-- Fixed price line, filled from api/pricing.php by booking.js -->
-          <p class="booking-price" id="reservePrice" aria-live="polite"></p>
+          <!-- Server quote line, filled from api/pricing.php by booking.js -->
+          <div class="booking-price" id="reservePrice" data-role="summary" aria-live="polite"></div>
           <form id="reserveForm" novalidate>
-            <input type="hidden" name="venue" id="reserveVenue" value="<?= drade_h($selected) ?>" />
+            <input type="hidden" name="venue" id="reserveVenue" value="<?= drade_h($selected) ?>" data-field="venue" />
+            <input type="hidden" name="start_date" value="" data-field="start-date" />
+            <input type="hidden" name="end_date" value="" data-field="end-date" />
+            <input type="hidden" name="rate_id" value="" data-field="rate-id" />
             <input type="hidden" name="csrf" value="<?= drade_h($csrf) ?>" />
-            <div class="booking-group-label" id="slotLabel"><i aria-hidden="true">01</i> YOUR DATE &amp; VISIT DETAILS</div>
+            <div class="booking-policy" data-role="booking-policy">Selected dates are booked for the full day, inclusive of the end date.</div>
+            <div class="booking-group-label" id="slotLabel"><i aria-hidden="true">01</i> YOUR DATES &amp; VISIT DETAILS</div>
             <div class="booking-form-grid" role="group" aria-labelledby="slotLabel">
-              <label>Preferred date <input type="date" name="date" id="reserveDate" required /></label>
-              <label>Number of people <input type="number" name="guests" min="1" max="500" value="1" required /></label>
-              <label>Start time <input type="time" name="start" required /></label>
-              <label>End time <input type="time" name="end" required /></label>
+              <label class="full" data-field="package-wrap" hidden>Choose a package
+                <select name="package" data-field="package" aria-describedby="reservePackageNote"></select>
+                <small class="booking-field-hint" id="reservePackageNote">Packages fix the length of your booking. Keep daily booking for a custom date range.</small>
+              </label>
+              <label>Start date <input type="date" name="start_date_display" data-field="start-date-display" required />
+                <small class="booking-field-hint" data-name="start-hint"></small>
+              </label>
+              <label>End date <input type="date" name="end_date_display" data-field="end-date-display" required />
+                <small class="booking-field-hint" data-name="end-hint"></small>
+              </label>
+              <label class="full" data-field="guests-wrap"><span>Number of people</span> <input type="number" name="guests" min="1" max="500" value="1" data-field="guests" required /></label>
             </div>
-            <p class="booking-slot-note">The displayed rate covers the day. Start and end times help us prepare for your visit; they do not change the daily price.</p>
+            <p class="booking-slot-note" id="reservePolicyNote">Training, conference and outdoor bookings run for the whole day. Workspace is priced per seat, per day. The date range is inclusive, and the total shown is confirmed by our booking system.</p>
             <div class="booking-group-label" id="detailsLabel"><i aria-hidden="true">02</i> YOUR DETAILS</div>
             <div class="booking-form-grid" role="group" aria-labelledby="detailsLabel">
               <label>Full name <input type="text" name="name" autocomplete="name" maxlength="100" required placeholder="Full name" /></label>
@@ -171,7 +182,7 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
         <p>Insight. Strategy. Results.<br/>Excellence in service. Purpose in every space.</p>
       </div>
       <div class="footer-group"><h3>Spaces</h3><button data-space-link="training">Training &amp; Conference Hall</button><button data-space-link="workspace">Library &amp; Workspace</button><button data-space-link="outdoor">Outdoor Event Space</button></div>
-      <div class="footer-group"><h3>Get in touch</h3><a href="mailto:booking@dradeconsulting.com.ng">booking@dradeconsulting.com.ng</a><a href="tel:+2347055555987">+234 705 555 5987</a><address>Plot 891 Olu Awotesu St, Jabi,<br>Abuja 900108, FCT, Nigeria</address></div>
+      <div class="footer-group"><h3>Get in touch</h3><a href="mailto:booking@dradeconsulting.com.ng">booking@dradeconsulting.com.ng</a><a href="tel:+2347055555987">+234 705 555 5987</a><address>Plot 891 Olu Awotesu St, Utako,<br>Abuja 900108, FCT, Nigeria</address></div>
     </div>
     <div class="container footer-bottom"><span>&copy; <span id="year"><?= date('Y') ?></span> Drade Consulting. All rights reserved.</span><a href="index.html">Back to home</a></div>
   </footer>
@@ -182,7 +193,8 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
   <?php endif; ?>
 
   <div class="toast" id="siteToast" role="status" aria-live="polite" hidden></div>
-  <script defer src="assets/booking.js?v=4"></script>
-  <script defer src="assets/site.js?v=12"></script>
+  <script defer src="assets/booking-ui.js?v=1"></script>
+  <script defer src="assets/booking.js?v=5"></script>
+  <script defer src="assets/site.js?v=13"></script>
 </body>
 </html>

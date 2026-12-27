@@ -1040,6 +1040,26 @@ body {background:var(--bg);color:var(--text-1)}
 .create-booking-dialog .settings-panel {margin:0}
 .create-booking-dialog .panel-card {border:0;box-shadow:none}
 .create-booking-close {display:block;margin-left:auto;margin-bottom:12px}
+/* Itemised quote (driven by create-booking-modal.js, server-computed) */
+.cb-quote {padding:14px 16px;border:1px solid var(--line);border-left:3px solid var(--gold);background:var(--surface-inset);border-radius:var(--radius-sm)}
+.cb-quote-status {margin:0;font-size:13px;font-weight:700;color:var(--text-3)}
+.cb-quote-status.is-loading {color:var(--text-3)}
+.cb-quote-status.is-ok {color:#2f6b46}
+.cb-quote-status.is-error {color:#9a3b2e}
+.cb-quote-lines {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 18px;margin:12px 0 0}
+.cb-quote-lines dt {margin:0;font-size:12.5px;color:var(--text-4);font-weight:600}
+.cb-quote-lines dd {margin:0;text-align:right;font-size:13px;font-weight:700;color:var(--text-1)}
+.cb-quote-lines .cb-quote-total {padding-top:8px;border-top:1px solid var(--line);font-size:16px;color:var(--gold-dark)}
+.cb-quote[hidden] .cb-quote-lines {display:none}
+.cb-quote :is(input,select):disabled {opacity:.55;cursor:not-allowed}
+.booking-package-tag {margin:8px 0 0;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-2)}
+.avail-ranges {margin:12px 0}
+.avail-range-list {margin:8px 0 0;padding-left:18px;font-size:13px;line-height:1.8;color:var(--text-2)}
+.avail-range-list a {color:var(--gold-dark);font-weight:700}
+.rate-edit {margin-bottom:8px}
+.rate-edit summary {cursor:pointer;list-style:none}
+.rate-edit summary::-webkit-details-marker {display:none}
+.rate-edit-form {display:grid;gap:10px;margin-top:10px;min-width:220px}
 @media(max-width:600px) {
   .create-booking-fields {grid-template-columns:minmax(0,1fr)}
   .create-booking-fields :is(input,select,textarea) {font-size:16px}

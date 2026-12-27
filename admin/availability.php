@@ -90,6 +90,7 @@ if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $requestedDay)) {
 $stateTimes = [];   // date => [state => list of [start, end] tuples]
 $dayFlags   = [];   // date => [state => true]  (fast day-level precedence)
 $seatsUsed  = [];   // workspace date => confirmed booking guest count (hours)
+$rangeLabels = [];  // date => list of inclusive-range rows covering that date
 $weekdayStates = []; // weekday index (1=Mon..7=Sun) => state => true
 $selectedVenue = null;
 foreach ($venues as $v) {
@@ -114,20 +115,31 @@ try {
         $from = $monthStart->format('Y-m-d');
         $to   = $monthEnd->format('Y-m-d');
 
-        // Consuming bookings (paid or live-held) plus enquiries in one read.
+        // Consuming bookings (paid or live-held) plus enquiries in one read,
+        // EXPANDED across their inclusive range: a booking that starts before
+        // this month (or ends after it) still shows on every interior date.
+        // booking_end_date NULL = legacy single day.
         $bStmt = $pdo->prepare(
-            'SELECT `booking_date`, `start_time`, `end_time`, `status`, `hold_expires_at`, `guests`'
+            'SELECT `id`, `reference`, `booking_date`, `booking_end_date`, `start_time`, `end_time`,'
+            . ' `status`, `hold_expires_at`, `guests`, `package_key`, `package_label`'
             . ' FROM `bookings`'
             . " WHERE `venue_id` = :v"
             . " AND `status` IN ('paid', 'confirmed', 'new', 'reviewing')"
-            . ' AND `booking_date` BETWEEN :from AND :to'
+            . ' AND `booking_date` <= :to'
+            . ' AND COALESCE(`booking_end_date`, `booking_date`) >= :from'
+            . ' ORDER BY `booking_date` ASC, `id` ASC'
         );
         $bStmt->execute([':v' => $selectedVenueId, ':from' => $from, ':to' => $to]);
         $now = new DateTimeImmutable('now');
         foreach ($bStmt->fetchAll() as $row) {
-            $d = (string) ($row['booking_date'] ?? '');
-            if ($d === '') {
+            $rowStart = (string) ($row['booking_date'] ?? '');
+            if ($rowStart === '') {
                 continue;
+            }
+            $rowEnd = $row['booking_end_date'] !== null && $row['booking_end_date'] !== ''
+                ? (string) $row['booking_end_date'] : $rowStart;
+            if ($rowEnd < $rowStart) {
+                $rowEnd = $rowStart; // defensive: never negative span
             }
             $status = (string) ($row['status'] ?? '');
             $hold   = $row['hold_expires_at'] !== null ? (string) $row['hold_expires_at'] : null;
@@ -135,19 +147,39 @@ try {
                 substr((string) $row['start_time'], 0, 5),
                 substr((string) $row['end_time'], 0, 5),
             ];
-
-            // Live-consuming bookings: helper decides for exclusive spaces; seat
-            // tally is kept locally so a day shows seats until it is full.
             $consuming = $status === 'paid'
                 || ($status === 'confirmed' && ($hold === null || new DateTimeImmutable($hold) > $now));
-            if ($consuming) {
-                if ($isSeatedVenue) {
-                    $seatsUsed[$d] = ($seatsUsed[$d] ?? 0) + max(0, (int) ($row['guests'] ?? 0));
+            $isPackage = isset($row['package_key']) && $row['package_key'] !== null && (string) $row['package_key'] !== '';
+
+            // Expand the inclusive range to the visible days only.
+            $cursor = new DateTimeImmutable(max($rowStart, $from));
+            $last   = new DateTimeImmutable(min($rowEnd, $to));
+            $rangeInfo = [
+                'id'        => (int) ($row['id'] ?? 0),
+                'reference' => (string) ($row['reference'] ?? ''),
+                'start'     => $rowStart,
+                'end'       => $rowEnd,
+                'guests'    => max(0, (int) ($row['guests'] ?? 0)),
+                'status'    => $status,
+                'package'   => $isPackage ? (string) ($row['package_label'] ?? $row['package_key']) : '',
+            ];
+            while ($cursor <= $last) {
+                $d = $cursor->format('Y-m-d');
+
+                // Live-consuming bookings: helper decides for exclusive spaces;
+                // seat tally is kept per day so a day shows seats until full.
+                if ($consuming) {
+                    if ($isSeatedVenue) {
+                        $seatsUsed[$d] = ($seatsUsed[$d] ?? 0) + max(0, (int) ($row['guests'] ?? 0));
+                    }
+                    $stateTimes[$d]['booked'][] = $slot; // final state re-derived below
+                } else {
+                    $dayFlags[$d]['requested'] = true;
+                    $stateTimes[$d]['requested'][] = $slot;
                 }
-                $stateTimes[$d]['booked'][] = $slot; // hours only; final state re-derived below
-            } else {
-                $dayFlags[$d]['requested'] = true;
-                $stateTimes[$d]['requested'][] = $slot;
+                // Range labels so interior dates are never hidden.
+                $rangeLabels[$d][] = $rangeInfo;
+                $cursor = $cursor->modify('+1 day');
             }
         }
 
@@ -429,7 +461,29 @@ require __DIR__ . '/partials/header.php';
         <?php else: ?>
           <p>Bookings for this space cover the whole day. A live payment hold reserves the date temporarily; verified payment secures it.</p>
         <?php endif; ?>
-        <p class="help">Availability updates automatically from bookings. Use the booking record to cancel a booking or release a hold. Visit times are for planning; pricing and capacity apply to the whole day.</p>
+        <?php $dayRanges = $rangeLabels[$selectedDay] ?? []; ?>
+        <?php if ($dayRanges !== []): ?>
+          <div class="avail-ranges">
+            <h4 class="booking-card-title">Bookings covering this date (inclusive ranges)</h4>
+            <ul class="avail-range-list">
+              <?php foreach ($dayRanges as $rng): ?>
+                <?php
+                  $rngRange = drade_inclusive_range($rng['start'], $rng['end']);
+                  $rngDays  = $rngRange !== null ? $rngRange['days'] : 1;
+                  $rngSpan  = $rng['start'] === $rng['end'] ? $rng['start'] : $rng['start'] . ' → ' . $rng['end'];
+                ?>
+                <li>
+                  <a href="booking.php?id=<?= (int) $rng['id'] ?>"><?= drade_h($rng['reference']) ?></a>
+                  &middot; <?= drade_h($rngSpan) ?> (<?= (int) $rngDays ?> days)
+                  &middot; <?= drade_h($rng['status']) ?>
+                  <?php if ($isSeatedVenue): ?>&middot; <?= (int) $rng['guests'] ?> seat(s)<?php endif; ?>
+                  <?php if ($rng['package'] !== ''): ?>&middot; <span class="badge badge-gold"><?= drade_h($rng['package']) ?></span><?php endif; ?>
+                </li>
+              <?php endforeach; ?>
+            </ul>
+          </div>
+        <?php endif; ?>
+        <p class="help">Availability updates automatically from bookings. Bookings that span several days are counted on every date in their range. Use the booking record to cancel a booking or release a hold.</p>
       </div>
     <?php endif; ?>
   </div>

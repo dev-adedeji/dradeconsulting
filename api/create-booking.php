@@ -3,9 +3,14 @@
  * Drade Consulting - POST api/create-booking.php
  *
  * Public checkout endpoint: creates a short payment hold and returns a payment link.
- * Validates input, checks day availability, inserts a status='confirmed' booking
- * stamped with the venue's fixed price, and notifies staff + acknowledges the
- * customer. Only server-verified payment marks the booking paid.
+ *
+ * Accepts either a legacy single-day request (date/start/end) or a range /
+ * package request (start_date/end_date/rate_id). Validation, pricing and the
+ * availability gate are all server-authoritative and run UNDER a venue row
+ * lock (SELECT ... FOR UPDATE) so a concurrent request cannot slip in between
+ * the check and the insert. The client amount, if any, is ignored entirely.
+ *
+ * Only server-verified payment marks the booking paid (api/payment/webhook.php).
  */
 
 declare(strict_types=1);
@@ -51,31 +56,75 @@ drade_require_rate_limit('rate-booking', 5, 600);
 // ---- Validation -------------------------------------------------------------
 $venueKey = isset($input['venue']) ? strtolower(trim((string) $input['venue'])) : '';
 $venue    = drade_venue_by_key($venueKey);
-if ($venue === null) {
+if ($venue === null || (int) ($venue['active'] ?? 0) !== 1) {
     drade_json(['ok' => false, 'error' => 'Please choose a valid space.'], 422);
 }
 
-$date = isset($input['date']) ? trim((string) $input['date']) : '';
-// drade_valid_date() also rejects past dates.
-if (!drade_valid_date($date)) {
-    drade_json(['ok' => false, 'error' => 'Please choose a valid date.'], 422);
+// Range inputs (new) fall back to the legacy single-day "date".
+$startDate = '';
+if (isset($input['start_date']) && is_string($input['start_date'])) {
+    $startDate = trim($input['start_date']);
+}
+if ($startDate === '' && isset($input['date'])) {
+    $startDate = trim((string) $input['date']);
+}
+$endDate = '';
+if (isset($input['end_date']) && is_string($input['end_date'])) {
+    $endDate = trim($input['end_date']);
 }
 
+if (!drade_valid_date($startDate)) {
+    drade_json(['ok' => false, 'error' => 'Please choose a valid date.'], 422);
+}
+if ($endDate !== '' && !drade_valid_date($endDate)) {
+    drade_json(['ok' => false, 'error' => 'Please choose a valid end date.'], 422);
+}
+
+$rateId = null;
+if (isset($input['rate_id']) && (is_string($input['rate_id']) || is_int($input['rate_id']))) {
+    $rawRate = trim((string) $input['rate_id']);
+    if ($rawRate !== '') {
+        $rateId = $rawRate;
+    }
+}
+if ($rateId === null && isset($input['package']) && is_string($input['package']) && trim($input['package']) !== '') {
+    $rateId = trim($input['package']);
+}
+
+// Legacy slot times; ignored for full-day/packaged bookings.
 $start = isset($input['start']) ? trim((string) $input['start']) : '';
 $end   = isset($input['end']) ? trim((string) $input['end']) : '';
-if (!drade_valid_time($start)) {
+if ($start !== '' && !drade_valid_time($start)) {
     drade_json(['ok' => false, 'error' => 'Please choose a valid start time.'], 422);
 }
-if (!drade_valid_time($end)) {
+if ($end !== '' && !drade_valid_time($end)) {
     drade_json(['ok' => false, 'error' => 'Please choose a valid end time.'], 422);
 }
-if (!drade_time_lt($start, $end)) {
+if ($start !== '' && $end !== '' && !drade_time_lt($start, $end)) {
     drade_json(['ok' => false, 'error' => 'The end time must be after the start time.'], 422);
 }
 
+// Range sanity before any DB work (fail fast, no lock held).
+$requestedEnd = $endDate !== '' ? $endDate : $startDate;
+$spanDays     = drade_range_days($startDate, $requestedEnd);
+if ($spanDays === null) {
+    drade_json(['ok' => false, 'error' => 'The end date must be on or after the start date.'], 422);
+}
+$venueIsSeatBased = strtolower((string) ($venue['key'] ?? '')) === 'workspace';
+$maxDays = DRADE_MAX_RANGE_DAYS;
+if ((string) ($venue['key'] ?? '') !== 'workspace' && count($spanDays) > $maxDays) {
+    // Enforced again after the package duration is known (below).
+    drade_json(['ok' => false, 'error' => 'A booking can span at most ' . $maxDays . ' days.'], 422);
+}
+
 $guests = isset($input['guests']) ? (int) $input['guests'] : 0;
-if ($guests < 1 || $guests > 500) {
-    drade_json(['ok' => false, 'error' => 'Number of guests must be between 1 and 500.'], 422);
+$maxGuests = 500;
+if ($venueIsSeatBased) {
+    $cap = isset($venue['capacity']) && $venue['capacity'] !== null ? (int) $venue['capacity'] : 0;
+    $maxGuests = min(500, $cap > 0 ? $cap : DRADE_DEFAULT_WORKSPACE_SEATS);
+}
+if ($guests < 1 || $guests > $maxGuests) {
+    drade_json(['ok' => false, 'error' => 'Number of guests must be between 1 and ' . $maxGuests . '.'], 422);
 }
 
 $name = drade_sanitize_text((string) ($input['name'] ?? ''), 100);
@@ -102,54 +151,85 @@ if (!$consentOk) {
 $purpose = drade_sanitize_text((string) ($input['purpose'] ?? ''), 120);
 $notes   = drade_sanitize_text((string) ($input['notes'] ?? ''), 2000);
 
-// Price comes from the venue's fixed rate, not from staff per booking.
-$amountKobo = drade_venue_amount_kobo($venue, $guests);
-if ($amountKobo <= 0) {
-    drade_json(['ok' => false, 'error' => 'Pricing for this space is not set yet.'], 422);
-}
-
-// Serialize public availability checks and checkout holds per venue.
+// ---- Authoritative quote + availability UNDER a venue row lock --------------
+// The lock serialises every public booking/quote for this venue so the
+// availability check and the insert cannot race. Any early exit MUST roll back.
 $pdo = drade_db();
 $pdo->beginTransaction();
+
 $lock = $pdo->prepare('SELECT id FROM venues WHERE id = :id FOR UPDATE');
 $lock->execute([':id' => (int) $venue['id']]);
 
-// ---- Conflict checks --------------------------------------------------------
-$day = drade_venue_day_state((int) $venue['id'], $date);
-if ($day['state'] === 'blocked') {
-    drade_json(['ok' => false, 'error' => 'That date is not available; please choose another.'], 409);
+try {
+    $quote = drade_quote(
+        $venue,
+        $startDate,
+        $endDate !== '' ? $endDate : null,
+        $guests,
+        $rateId,
+        $start !== '' ? $start . ':00' : DRADE_FULL_DAY_START,
+        $end !== '' ? $end . ':00' : DRADE_FULL_DAY_END
+    );
+} catch (Throwable $e) {
+    $pdo->rollBack();
+    drade_log_error('create-booking quote failed: ' . $e->getMessage());
+    drade_json(['ok' => false, 'error' => 'We could not check availability. Please try again.'], 503);
 }
-if (in_array($day['state'], ['booked', 'held'], true)) {
-    drade_json(['ok' => false, 'error' => 'That date is not available; please choose another.'], 409);
+
+if (empty($quote['ok'])) {
+    $pdo->rollBack();
+    $code   = (string) ($quote['code'] ?? 'error');
+    $status = ($code === 'unavailable') ? 503 : 422;
+    drade_json(['ok' => false, 'error' => (string) ($quote['error'] ?? 'That request is not valid.')], $status);
 }
-// Seat-based capacity:
-if ($day['seats_total'] !== null) {
-    if ($guests > ($day['seats_left'] ?? 0)) {
-        drade_json(['ok' => false, 'error' => 'Only ' . max(0, (int) $day['seats_left']) . ' seat(s) left on that day.'], 409);
+
+if (empty($quote['available'])) {
+    $pdo->rollBack();
+    $reason = (string) ($quote['reason'] ?? '');
+    if ($reason === 'seats') {
+        $left = (int) ($quote['seats_min_left'] ?? 0);
+        drade_json(['ok' => false, 'error' => 'Only ' . max(0, $left) . ' seat(s) remain on one or more of those days.'], 409);
     }
-} elseif ($venue['capacity'] !== null && $guests > (int) $venue['capacity']) {
-    // Defensive headcount limit for a non-seat venue.
-    drade_json(['ok' => false, 'error' => 'That exceeds the capacity for this space.'], 409);
+    drade_json(['ok' => false, 'error' => 'Those dates are not available; please choose another range.'], 409);
 }
-// Whole-day blocks are covered above; only partial-day blocks checked here.
-$partialBlock = drade_blocked_slot((int) $venue['id'], $date, $start, $end);
-if ($partialBlock !== null && ($partialBlock['start_time'] !== null && $partialBlock['end_time'] !== null)) {
-    drade_json(['ok' => false, 'error' => 'That time is not available; please choose another.'], 409);
+
+// Server-computed snapshots (client cannot influence any of these).
+$amountKobo      = (int) $quote['total_kobo'];
+$bookingStart    = (string) $quote['start_date'];
+$bookingEnd      = (string) $quote['end_date'];
+$packageDays     = $quote['package_days'] !== null ? (int) $quote['package_days'] : null;
+$billingBasis    = in_array($quote['billing_basis'], ['per_seat', 'flat'], true)
+    ? (string) $quote['billing_basis']
+    : null;
+$packagePrice    = $quote['package_price_kobo'] !== null ? (int) $quote['package_price_kobo'] : null;
+$packageKey      = $quote['package_key'] !== null ? (string) $quote['package_key'] : null;
+$packageLabel    = $quote['package_label'] !== null ? (string) $quote['package_label'] : null;
+$rateIdSave      = $quote['rate_id'] !== null ? (int) $quote['rate_id'] : null;
+$startTime       = (string) $quote['start_time'];
+$endTime         = (string) $quote['end_time'];
+
+if ($amountKobo <= 0) {
+    $pdo->rollBack();
+    drade_json(['ok' => false, 'error' => 'Pricing for this space is not set yet.'], 422);
 }
 
 // ---- Insert (retry once on duplicate reference) -----------------------------
-$pdo = drade_db();
 $sql = 'INSERT INTO bookings
-        (reference, venue_id, booking_date, start_time, end_time, guests,
+        (reference, venue_id, booking_date, booking_end_date, rate_id,
+         package_key, package_label, package_days, billing_basis, package_price_kobo,
+         start_time, end_time, guests,
          customer_name, customer_email, customer_phone, purpose, notes,
          amount_kobo, currency, status, payment_token)
         VALUES
-        (:reference, :venue_id, :booking_date, :start_time, :end_time, :guests,
+        (:reference, :venue_id, :booking_date, :booking_end_date, :rate_id,
+         :package_key, :package_label, :package_days, :billing_basis, :package_price_kobo,
+         :start_time, :end_time, :guests,
          :customer_name, :customer_email, :customer_phone, :purpose, :notes,
          :amount_kobo, :currency, :status, :payment_token)';
 
-$reference = '';
-$inserted  = false;
+$reference    = '';
+$paymentToken = '';
+$inserted     = false;
 
 for ($attempt = 0; $attempt < 2; $attempt++) {
     $reference = drade_ref();
@@ -158,21 +238,28 @@ for ($attempt = 0; $attempt < 2; $attempt++) {
     try {
         $stmt = $pdo->prepare($sql);
         $stmt->execute([
-            ':reference'      => $reference,
-            ':venue_id'       => (int) $venue['id'],
-            ':booking_date'   => $date,
-            ':start_time'     => $start,
-            ':end_time'       => $end,
-            ':guests'         => $guests,
-            ':customer_name'  => $name,
-            ':customer_email' => $email,
-            ':customer_phone' => $phone !== '' ? $phone : null,
-            ':purpose'        => $purpose !== '' ? $purpose : null,
-            ':notes'          => $notes !== '' ? $notes : null,
-            ':amount_kobo'    => $amountKobo,
-            ':currency'       => 'NGN',
-            ':status'         => 'confirmed',
-            ':payment_token'  => $paymentToken,
+            ':reference'          => $reference,
+            ':venue_id'           => (int) $venue['id'],
+            ':booking_date'       => $bookingStart,
+            ':booking_end_date'   => $bookingEnd,
+            ':rate_id'            => $rateIdSave,
+            ':package_key'        => $packageKey,
+            ':package_label'      => $packageLabel,
+            ':package_days'       => $packageDays,
+            ':billing_basis'      => $billingBasis,
+            ':package_price_kobo' => $packagePrice,
+            ':start_time'         => $startTime,
+            ':end_time'           => $endTime,
+            ':guests'             => $guests,
+            ':customer_name'      => $name,
+            ':customer_email'     => $email,
+            ':customer_phone'     => $phone !== '' ? $phone : null,
+            ':purpose'            => $purpose !== '' ? $purpose : null,
+            ':notes'              => $notes !== '' ? $notes : null,
+            ':amount_kobo'        => $amountKobo,
+            ':currency'           => 'NGN',
+            ':status'             => 'confirmed',
+            ':payment_token'      => $paymentToken,
         ]);
         $inserted = true;
         break;
@@ -181,12 +268,18 @@ for ($attempt = 0; $attempt < 2; $attempt++) {
         if ($attempt === 0 && ($e->getCode() === '23000' || $e->getCode() === 23000)) {
             continue;
         }
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
         drade_log_error('create-booking insert failed: ' . $e->getMessage());
         drade_json(['ok' => false, 'error' => 'We could not save your request. Please try again.'], 500);
     }
 }
 
 if (!$inserted) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
     drade_json(['ok' => false, 'error' => 'We could not save your request. Please try again.'], 500);
 }
 
@@ -198,8 +291,8 @@ $paymentUrl = rtrim(drade_base_url(), '/') . '/pay.php?ref=' . rawurlencode($ref
 
 // ---- Notifications (guarded; failures must not fail the request) ------------
 $venueName = (string) $venue['name'];
-$dateLabel  = $date;
-$timeLabel  = $start . ' - ' . $end;
+$dateLabel = $bookingStart === $bookingEnd ? $bookingStart : ($bookingStart . ' to ' . $bookingEnd);
+$timeLabel = $startTime . ' - ' . $endTime;
 
 $staffTo = (string) drade_setting('notify_email', drade_setting('booking_email', ''));
 if ($staffTo !== '') {
@@ -210,6 +303,8 @@ if ($staffTo !== '') {
             'Date'      => $dateLabel,
             'Time'      => $timeLabel,
             'Guests'    => (string) $guests,
+            'Package'   => $packageLabel !== null ? $packageLabel : '-',
+            'Amount'    => drade_money($amountKobo),
             'Name'      => $name,
             'Email'     => $email,
             'Phone'     => $phone !== '' ? $phone : '-',
@@ -231,6 +326,7 @@ try {
         'Date'      => $dateLabel,
         'Time'      => $timeLabel,
         'Guests'    => (string) $guests,
+        'Amount'    => drade_money($amountKobo),
     ];
     $intro = 'Your booking is awaiting payment. Complete payment within fifteen minutes to secure your space. Continue securely: ' . $paymentUrl . '';
     $html  = drade_email_template('We received your request', $rows, $intro);
@@ -241,8 +337,15 @@ try {
 }
 
 drade_json([
-    'ok'        => true,
-    'reference' => $reference,
+    'ok'          => true,
+    'reference'   => $reference,
     'payment_url' => $paymentUrl,
-    'message' => 'Continue to payment to complete your booking.',
+    'amount_kobo' => $amountKobo,
+    'currency'    => 'NGN',
+    'start_date'  => $bookingStart,
+    'end_date'    => $bookingEnd,
+    'days'        => (int) $quote['days'],
+    'rate_id'     => $rateIdSave,
+    'package_key' => $packageKey,
+    'message'     => 'Continue to payment to complete your booking.',
 ]);

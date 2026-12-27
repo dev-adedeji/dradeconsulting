@@ -67,7 +67,9 @@ if ($venueId > 0) {
 }
 
 if ($dateFrom !== '') {
-    $where[]         = 'b.`booking_date` >= :date_from';
+    // Range-aware: a booking matches the From filter if any of its inclusive
+    // dates falls on/after it (interior dates included).
+    $where[]         = 'COALESCE(b.`booking_end_date`, b.`booking_date`) >= :date_from';
     $params[':date_from'] = $dateFrom;
 }
 
@@ -196,8 +198,9 @@ $offset = ($page - 1) * $perPage;
 // ---- Fetch the page of bookings --------------------------------------------
 $bookings = [];
 try {
-    $listSql = 'SELECT b.`id`, b.`reference`, b.`booking_date`, b.`start_time`, b.`end_time`,'
-        . ' b.`guests`, b.`customer_name`, b.`customer_email`, b.`amount_kobo`, b.`currency`,'
+    $listSql = 'SELECT b.`id`, b.`reference`, b.`booking_date`, b.`booking_end_date`,'
+        . ' b.`start_time`, b.`end_time`, b.`guests`, b.`customer_name`, b.`customer_email`,'
+        . ' b.`amount_kobo`, b.`currency`, b.`package_label`, b.`package_days`,'
         . ' b.`status`, v.`name` AS venue_name'
         . ' FROM `bookings` b'
         . ' INNER JOIN `venues` v ON v.`id` = b.`venue_id`'
@@ -370,8 +373,17 @@ require __DIR__ . '/partials/header.php';
             $bCurrency = (string) ($booking['currency'] ?? 'NGN');
             $bUrl      = 'booking.php?id=' . $bid;
             $bDate     = (string) ($booking['booking_date'] ?? '');
+            $bEndRaw   = isset($booking['booking_end_date']) && $booking['booking_end_date'] !== null
+                ? (string) $booking['booking_end_date'] : '';
+            $bEnd      = $bEndRaw !== '' ? $bEndRaw : $bDate;
             $bStart    = substr((string) ($booking['start_time'] ?? ''), 0, 5);
-            $bEnd      = substr((string) ($booking['end_time'] ?? ''), 0, 5);
+            $bEndTime  = substr((string) ($booking['end_time'] ?? ''), 0, 5);
+            $bDays     = drade_inclusive_range($bDate, $bEnd);
+            $bDayCount = $bDays !== null ? $bDays['days'] : 1;
+            $bFullDay  = $bStart === '00:00' && $bEndTime === '23:59';
+            $bPkgLabel = isset($booking['package_label']) && $booking['package_label'] !== null && (string) $booking['package_label'] !== ''
+                ? (string) $booking['package_label'] : '';
+            $bRoad     = $bDayCount > 1 ? $bDate . ' → ' . $bEnd : $bDate;
           ?>
           <tr>
             <td class="cell-ref"><a href="<?= drade_h($bUrl) ?>"><?= drade_h((string) ($booking['reference'] ?? '')) ?></a></td>
@@ -379,8 +391,11 @@ require __DIR__ . '/partials/header.php';
               <strong><?= drade_h((string) ($booking['customer_name'] ?? '')) ?></strong><br>
               <span class="is-empty"><?= drade_h((string) ($booking['customer_email'] ?? '')) ?></span>
             </td>
-            <td class="cell-space"><?= drade_h((string) ($booking['venue_name'] ?? '')) ?></td>
-            <td class="cell-when"><span class="cell-when-date"><?= drade_h($bDate) ?></span><span class="cell-when-time is-empty"><?= drade_h($bStart) ?> &ndash; <?= drade_h($bEnd) ?></span></td>
+            <td class="cell-space"><?= drade_h((string) ($booking['venue_name'] ?? '')) ?><?= $bPkgLabel !== '' ? '<br><span class="badge badge-gold">' . drade_h($bPkgLabel) . '</span>' : '' ?></td>
+            <td class="cell-when">
+              <span class="cell-when-date"><?= drade_h($bRoad) ?><?= $bDayCount > 1 ? ' <span class="is-empty">· ' . (int) $bDayCount . ' days</span>' : '' ?></span>
+              <span class="cell-when-time is-empty"><?= $bFullDay ? 'Full day' : drade_h($bStart) . ' &ndash; ' . drade_h($bEndTime) ?></span>
+            </td>
             <td><?= drade_h((string) (int) ($booking['guests'] ?? 0)) ?></td>
             <td class="cell-amount<?= $bAmount === 0 ? ' is-empty' : '' ?>"><?= $bAmount === 0 ? '&mdash;' : drade_h(drade_money_display($bAmount, $bCurrency)) ?></td>
             <td><span class="status-pill status-<?= drade_h($bStatus) ?>"><?= drade_h($bStatus) ?></span></td>
@@ -417,6 +432,6 @@ require __DIR__ . '/partials/header.php';
     <button type="button" class="btn btn-outline create-booking-close" data-close-create>Close</button>
     <?php require __DIR__ . '/partials/create-booking-form.php'; ?>
   </dialog>
-  <script src="../assets/create-booking-modal.js?v=3" defer></script>
+  <script src="../assets/create-booking-modal.js?v=4" defer></script>
 <?php endif; ?>
 <?php require __DIR__ . '/partials/footer.php'; ?>

@@ -331,8 +331,8 @@ body.dr-marketing .dr-hero{
   min-height:760px;
   overflow:hidden;
   background-color:var(--dr-forest-deep);
-  background-image:url("images/abuja-skyscrapers-hero.jpg");
-  background-position:center 58%;
+  background-image:url("images/abuja-toll-gate-hero.jpg?v=2");
+  background-position:center 46%;
   background-size:cover;
   background-repeat:no-repeat;
   color:var(--dr-white);
@@ -645,7 +645,7 @@ body.dr-marketing .dr-space-services .dr-service-card > p{margin-bottom:0;}
 body.dr-marketing .dr-space-services .dr-textlink{margin-top:28px;}
 @media(max-width:560px){
   body.dr-marketing .dr-space-services-grid{grid-template-columns:minmax(0,1fr);}
-  body.dr-marketing .dr-hero{background-position:66% 58%;}
+  body.dr-marketing .dr-hero{background-position:41% 46%;}
 }
 body.dr-marketing .dr-service-grid{
   display:grid;

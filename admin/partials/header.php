@@ -127,7 +127,7 @@ try {
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <!-- JS flag must land before CSS: modals stay inline (usable) without JS -->
 <script>document.documentElement.classList.add('js');</script>
-<link rel="stylesheet" href="../assets/admin.css?v=13">
+<link rel="stylesheet" href="../assets/admin.css?v=14">
 </head>
 <body>
 <a class="skip-link" href="#admin-main">Skip to content</a>

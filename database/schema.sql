@@ -11,6 +11,9 @@
 -- Safety  : This file is forward-only and idempotent-ish (CREATE ... IF NOT
 --           EXISTS). It seeds reference data (venues + settings). It does NOT
 --           drop or alter existing tables. Run once against the target DB.
+-- NOTE    : Venue tables are created first, then `rates` (needed because
+--           `bookings.rate_id` is a foreign key to rates; migration 002/007
+--           also create rates and must stay compatible with this definition).
 -- =============================================================================
 
 SET NAMES utf8mb4;
@@ -38,14 +41,76 @@ CREATE TABLE IF NOT EXISTS `venues` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- -----------------------------------------------------------------------------
+-- rates — dedicated per-venue rate rows (day pricing and bookable packages).
+-- venues.price_kobo/price_unit stay as the venue default. Created here BEFORE
+-- bookings because bookings.rate_id references it; this definition matches
+-- migrations 002_admin_v2.sql, 007_pricing_packages.sql and
+-- 008_booking_packages_ranges.sql so CREATE ... IF NOT EXISTS is a no-op when
+-- the migrations have already run.
+--   package_key   stable machine key of a bookable package (NULL = day/ad-hoc);
+--                 UNIQUE (venue_id, package_key) allows many NULLs.
+--   duration_days inclusive number of days the package covers (7/30/90/180).
+--   billing_basis 'per_seat' (price x seats) or 'flat' (price once per venue);
+--                 NULL = not a package.
+--   bookable      1 = customers may book this rate online. The four workstation
+--                 package rows seeded by 007 are tagged by migration 008.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `rates` (
+    `id`            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `venue_id`      INT UNSIGNED NOT NULL,
+    `label`         VARCHAR(120) NOT NULL,
+    `price_kobo`    INT UNSIGNED NOT NULL DEFAULT 0,
+    `unit`          ENUM('hour','day','flat') NOT NULL DEFAULT 'flat',
+    `package_key`   VARCHAR(64) NULL DEFAULT NULL,
+    `duration_days` SMALLINT UNSIGNED NULL DEFAULT NULL,
+    `billing_basis` ENUM('per_seat','flat') NULL DEFAULT NULL,
+    `bookable`      TINYINT(1) NOT NULL DEFAULT 0,
+    `active`        TINYINT(1) NOT NULL DEFAULT 1,
+    `created_at`    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_rates_venue_package` (`venue_id`, `package_key`),
+    KEY `idx_rates_venue` (`venue_id`, `active`),
+    CONSTRAINT `fk_rates_venue`
+        FOREIGN KEY (`venue_id`) REFERENCES `venues` (`id`)
+        ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- -----------------------------------------------------------------------------
 -- bookings — a request/enquiry that progresses to a paid, confirmed booking.
 -- amount_kobo is set by staff after confirming availability (enquiry-first flow).
+--
+-- DATE RANGES: `booking_date` .. `booking_end_date` is an INCLUSIVE range.
+--   booking_end_date = booking_date          -> 1 day
+--   booking_end_date = booking_date + 6      -> 7 days (weekly package)
+--   booking_end_date IS NULL                 -> legacy single-day booking
+--   (only `booking_date` is used; backward-compatible with pre-package data)
+-- The application enforces booking_end_date >= booking_date (no CHECK here for
+-- MySQL/MariaDB portability).
+--
+-- PACKAGE SNAPSHOT (nullable; populated for package bookings by migration
+-- 008_booking_packages_ranges.sql, which also adds these columns to existing
+-- installs):
+--   rate_id            -> rates(id) priced this booking (FK ON DELETE RESTRICT).
+--   package_key/label  -> frozen package identity at booking time.
+--   package_days       -> inclusive day count of the package.
+--   billing_basis      -> 'per_seat' (total = price x seats) or 'flat'
+--                         (total = price once per venue).
+--   package_price_kobo -> IMMUTABLE catalogue snapshot used for pricing. The
+--                         FINAL charged total is `amount_kobo` and is never
+--                         derived from this column at read time.
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `bookings` (
     `id`                  INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `reference`           VARCHAR(24) NOT NULL,
     `venue_id`            INT UNSIGNED NOT NULL,
     `booking_date`        DATE NOT NULL,
+    `booking_end_date`    DATE NULL DEFAULT NULL,
+    `rate_id`             INT UNSIGNED NULL DEFAULT NULL,
+    `package_key`         VARCHAR(64) NULL DEFAULT NULL,
+    `package_label`       VARCHAR(120) NULL DEFAULT NULL,
+    `package_days`        SMALLINT UNSIGNED NULL DEFAULT NULL,
+    `billing_basis`       ENUM('per_seat','flat') NULL DEFAULT NULL,
+    `package_price_kobo`  INT UNSIGNED NULL DEFAULT NULL,
     `start_time`          TIME NOT NULL,
     `end_time`            TIME NOT NULL,
     `guests`              SMALLINT UNSIGNED NOT NULL DEFAULT 1,
@@ -70,9 +135,14 @@ CREATE TABLE IF NOT EXISTS `bookings` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_bookings_reference` (`reference`),
     KEY `idx_bookings_venue_date_status` (`venue_id`, `booking_date`, `status`),
+    KEY `idx_bookings_venue_range_status` (`venue_id`, `status`, `booking_date`, `booking_end_date`),
     KEY `idx_bookings_customer_email` (`customer_email`),
+    KEY `idx_bookings_rate` (`rate_id`),
     CONSTRAINT `fk_bookings_venue`
         FOREIGN KEY (`venue_id`) REFERENCES `venues` (`id`)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT `fk_bookings_rate`
+        FOREIGN KEY (`rate_id`) REFERENCES `rates` (`id`)
         ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

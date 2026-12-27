@@ -2,7 +2,7 @@
   'use strict';
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
-  // Booking popup restored: wiring below; submit posts to the real API.
+  // Booking popup: package/range fields and quoting live in assets/booking-ui.js.
   const bookingDialog = $('#bookingDialog');
   const videoDialog = $('#videoDialog');
   const bookingForm = $('#bookingForm');
@@ -10,209 +10,108 @@
   const toast = $('#siteToast');
   let previousFocus = null;
   const venues = {
-    training: { name: 'Training & Conference Hall', image: 'assets/images/training-conference.jpg', purposes: ['Professional training','Seminar / workshop','Conference / presentation','Business meeting','Capacity-building programme','Other'] },
-    workspace: { name: 'Library & Shared Workspace', image: 'assets/images/workspace.jpg', purposes: ['Remote work','Studying / reading','Freelance work','Quiet desk work','Small study group','Other'] },
-    outdoor: { name: 'Outdoor Event & Garden Space', image: 'assets/images/outdoor_1.png', purposes: ['Small party / celebration','Get-together','Outdoor business meeting','Outdoor training','Networking event','Other'] }
+    training: { name: 'Training & Conference Hall', image: 'assets/images/training-conference.jpg', fullDay: true, seats: false, purposes: ['Professional training','Seminar / workshop','Conference / presentation','Business meeting','Capacity-building programme','Other'] },
+    workspace: { name: 'Library & Shared Workspace', image: 'assets/images/workspace.jpg', fullDay: false, seats: true, purposes: ['Remote work','Studying / reading','Freelance work','Quiet desk work','Small study group','Other'] },
+    outdoor: { name: 'Outdoor Event & Garden Space', image: 'assets/images/outdoor_1.png', fullDay: true, seats: false, purposes: ['Small party / celebration','Get-together','Outdoor business meeting','Outdoor training','Networking event','Other'] }
   };
   const state = { venue: 'training' };
   const todayString = () => { const d = new Date(); const adjusted = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return adjusted.toISOString().slice(0, 10); };
-  const showToast = (message) => { toast.textContent = message; toast.hidden = false; window.setTimeout(() => toast.hidden = true, 5200); };
-  // Fixed price line in the popup: rendered from the read-only pricing endpoint.
-  const priceEl = $('#bookingPrice');
-  const price = { kobo: 0, unit: 'day', seats: false, state: null, available: null, onRequest: false, rates: [] };
-  // Whole naira uses no decimals; fractional naira keeps two.
-  function formatNaira(amountNgn) {
-    const whole = Math.abs(amountNgn - Math.round(amountNgn)) < 0.005;
-    return '₦' + Number(whole ? Math.round(amountNgn) : amountNgn).toLocaleString('en-NG', whole ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const showToast = (message) => { if (!toast) return; toast.textContent = message; toast.hidden = false; window.setTimeout(() => { toast.hidden = true; }, 5200); };
+  // Shared package/range controller (quote line, end-date sync, payload fields).
+  const uiLib = window.DradeBookingUI;
+  const ui = (uiLib && bookingForm) ? (() => {
+    const bookingPriceEl = $('#bookingPrice');
+    const wired = uiLib.wire({ root: bookingPriceEl ? bookingPriceEl.parentElement : bookingForm, meta: venues });
+    if (wired) {
+      const errorFeedback = $('#bookingFeedback');
+      wired.state.onError = (message) => { if (errorFeedback) { errorFeedback.className = 'booking-feedback error'; errorFeedback.textContent = message; } };
+    }
+    return wired;
+  })() : null;
+  const dates = {
+    // Visible start_date_display/end_date_display inputs mirror the hidden API
+    // fields the shared controller quotes from.
+    startView: bookingForm ? $('[data-field="start-date-display"]', bookingForm) : null,
+    endView: bookingForm ? $('[data-field="end-date-display"]', bookingForm) : null
+  };
+  const mirrorStart = () => {
+    if (!ui || !dates.startView) return;
+    if (ui.fields.start) ui.fields.start.value = dates.startView.value;
+    if (dates.endView) dates.endView.min = dates.startView.value || todayString();
+  };
+  const mirrorEnd = () => {
+    if (!ui || !dates.endView) return;
+    if (ui.fields.end) ui.fields.end.value = dates.endView.value;
+  };
+  if (ui) {
+    // The controller binds the visible date inputs once (it fires page mirror
+    // listeners first, then quotes) and pushes auto-set ends/resets back into
+    // them through state.onChange.
+    ui.bindViews(dates.startView, dates.endView);
+    ui.state.onChange = () => {
+      if (ui.fields.start && dates.startView) { dates.startView.value = ui.fields.start.value; dates.startView.min = todayString(); }
+      if (ui.fields.end && dates.endView) dates.endView.value = ui.fields.end.value;
+    };
+    if (dates.startView) dates.startView.min = todayString();
   }
-  // Redraw from the cached quote so guests changes need no new request.
-  function renderPrice() {
-    if (!priceEl) return;
-    priceEl.replaceChildren();
-    if (price.onRequest) {
-      const req = document.createElement('span'); req.className = 'booking-price-request'; req.textContent = 'Price on request — contact us';
-      priceEl.append(req);
-      return;
-    }
-    if (price.kobo <= 0) return;
-    const main = document.createElement('span'); main.className = 'booking-price-main';
-    main.textContent = formatNaira(price.kobo / 100) + (price.seats ? ' per seat per day' : ' per day');
-    priceEl.append(main);
-    if (price.seats && bookingForm) {
-      // Workspace total follows the "Number of people" field.
-      const guestInput = $('[name="guests"]', bookingForm);
-      const seats = Math.max(0, Math.floor(Number(guestInput && guestInput.value) || 0));
-      if (seats > 0) {
-        const total = document.createElement('span'); total.className = 'booking-price-total';
-        const strong = document.createElement('b'); strong.textContent = formatNaira((price.kobo / 100) * seats);
-        total.append(strong, document.createTextNode(' total for ' + seats + (seats === 1 ? ' seat' : ' seats')));
-        priceEl.append(total);
-      }
-    }
-    if (price.state && price.available === false) {
-      const note = document.createElement('span'); note.className = 'booking-price-note'; note.textContent = 'Not available on that date';
-      priceEl.append(note);
-    }
-    // Workspace packages are informational only; daily booking is unchanged.
-    if (price.seats && bookingForm && price.rates.length) {
-      const guestInput = $('[name="guests"]', bookingForm);
-      const seats = Math.max(0, Math.floor(Number(guestInput && guestInput.value) || 0));
-      const block = document.createElement('div'); block.className = 'booking-price-packages';
-      const heading = document.createElement('span'); heading.className = 'booking-price-packages-title'; heading.textContent = 'Workstation packages (per seat)';
-      block.append(heading);
-      price.rates.forEach(rate => {
-        const row = document.createElement('span'); row.className = 'booking-price-package';
-        const label = document.createElement('span'); label.className = 'booking-price-package-label'; label.textContent = rate.label;
-        const amount = document.createElement('b'); amount.textContent = formatNaira((Number(rate.price_kobo) || 0) / 100);
-        row.append(label, document.createTextNode(' '), amount);
-        if (seats > 1) {
-          row.append(document.createTextNode(' — ' + formatNaira(((Number(rate.price_kobo) || 0) / 100) * seats) + ' for ' + seats + ' seats'));
-        }
-        block.append(row);
-      });
-      const packageNote = document.createElement('span'); packageNote.className = 'booking-price-packages-note'; packageNote.textContent = 'Contact us to book a package.';
-      block.append(packageNote);
-      priceEl.append(block);
-    }
-  }
-  // Submit is disabled only for "price on request"; failures keep it enabled.
-  function setOnRequest(on) {
-    price.onRequest = on;
-    const btn = bookingForm ? bookingForm.querySelector('.booking-submit') : null;
-    if (btn) { if (on) btn.disabled = true; else btn.removeAttribute('disabled'); }
-  }
-  let pricingSeq = 0;
-  async function loadPrice() {
-    if (!bookingForm) return;
-    const seq = ++pricingSeq;
-    const dateInput = $('#bookingDate');
-    let url = 'api/pricing.php?venue=' + encodeURIComponent(state.venue);
-    const date = dateInput && dateInput.value ? dateInput.value : '';
-    if (date) url += '&date=' + encodeURIComponent(date);
-    try {
-      const res = await fetch(url, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' });
-      const out = await res.json();
-      if (seq !== pricingSeq) return; // A newer selection won.
-      if (!res.ok || !out || out.ok !== true || !out.venue) throw new Error('pricing failed');
-      price.kobo = Number(out.venue.price_kobo) || 0;
-      price.unit = String(out.venue.price_unit || 'day');
-      price.seats = String(out.venue.key || '') === 'workspace';
-      price.state = out.state || null;
-      price.available = out.available;
-      price.rates = Array.isArray(out.rates) ? out.rates : [];
-      setOnRequest(price.kobo <= 0);
-    } catch (err) {
-      if (seq !== pricingSeq) return;
-      price.kobo = 0;
-      price.rates = [];
-      setOnRequest(false); // Fail open: never block an enquiry.
-    }
-    renderPrice();
+  const syncHiddenDates = () => { mirrorStart(); mirrorEnd(); };
+  function resetDates() {
+    if (!ui) return;
+    if (dates.startView) { dates.startView.value = todayString(); dates.startView.min = todayString(); }
+    if (dates.endView) { dates.endView.value = todayString(); dates.endView.min = todayString(); }
+    if (ui.fields.start) ui.fields.start.value = todayString();
+    if (ui.fields.end) ui.fields.end.value = todayString();
   }
   function selectVenue(key, selection) {
     if (!venues[key]) return;
     state.venue = key;
+    const meta = venues[key];
     $('#bookingSpace').value = key;
-    $('#bookingSideImage').src = venues[key].image;
+    $('#bookingSideImage').src = meta.image;
     $$('.space-option').forEach(el => { const active = el.dataset.option === key; el.classList.toggle('active', active); el.setAttribute('aria-pressed', String(active)); });
     const purpose = $('#bookingPurpose'); purpose.replaceChildren();
     const placeholder = document.createElement('option'); placeholder.value = ''; placeholder.textContent = 'Select purpose'; purpose.append(placeholder);
-    venues[key].purposes.forEach(label => { const opt = document.createElement('option'); opt.value = label; opt.textContent = label; purpose.append(opt); });
+    meta.purposes.forEach(label => { const opt = document.createElement('option'); opt.value = label; opt.textContent = label; purpose.append(opt); });
     const guestInput = $('[name="guests"]', bookingForm);
-    if (selection) {
-      $('#bookingDate').value = selection.date;
-      guestInput.value = selection.guests;
-    } else if (key === 'workspace') {
-      guestInput.value = '1';
+    if (guestInput) {
+      guestInput.value = selection && selection.guests ? selection.guests : (key === 'workspace' ? '1' : guestInput.value || '1');
     }
+    if (selection) {
+      const startView = dates.startView;
+      if (startView) { startView.value = selection.date || todayString(); if (dates.endView) dates.endView.value = selection.end || selection.date || todayString(); }
+    }
+    const policy = $('#bookingDialog [data-role="booking-policy"]');
+    if (policy) policy.textContent = meta.fullDay ? 'Full-day booking. Your rate covers the whole day, inclusive of the end date.' : 'Priced per seat, per day. Packages cover a whole run of days.';
     $('#bookingTitle').innerHTML = key === 'workspace' ? 'A better place<br/><em>to focus.</em>' : key === 'outdoor' ? 'Make the moment<br/><em>memorable.</em>' : 'Your next great<br/><em>experience starts here.</em>';
     $('#bookingFeedback').textContent = '';
-    loadPrice(); // Refresh the price line for the newly selected space.
+    if (ui) {
+      ui.selectVenue(key);
+      if (dates.startView) dates.startView.min = todayString();
+    }
   }
   function openBooking(key, trigger, selection) {
     previousFocus = trigger || document.activeElement;
-    $('#bookingDate').min = todayString();
+    if (dates.startView) dates.startView.min = todayString();
     selectVenue(key, selection);
     if (!bindingDialogOpen()) bookingDialog.showModal();
-    window.setTimeout(() => $('#bookingDate').focus(), 30);
+    window.setTimeout(() => { if (dates.startView) { dates.startView.focus(); dates.startView.showPicker?.(); } }, 30);
   }
   function closeBooking() { bookingDialog.close(); previousFocus?.focus?.(); }
   // Guard: the popup only exists on pages that include it.
   function bindingDialogOpen() { return !!(bookingDialog && bookingDialog.open); }
-  // Date and guest changes refresh only the price line, never the submit flow.
-  if (bookingForm) {
-    const bookingDate = $('#bookingDate');
-    if (bookingDate) bookingDate.addEventListener('input', () => { loadPrice(); });
-    const guestsField = $('[name="guests"]', bookingForm);
-    if (guestsField) guestsField.addEventListener('input', renderPrice);
+  if (bookingForm && ui) {
+    // Hidden start field mirrors the visible picker before the quote runs.
+    ui.fields.start.addEventListener('input', () => { mirrorStart(); });
+    ui.fields.start.addEventListener('change', () => { mirrorStart(); });
+    ui.fields.end.addEventListener('input', () => { mirrorEnd(); });
+    ui.fields.end.addEventListener('change', () => { mirrorEnd(); });
+    dates.startView?.addEventListener('input', () => { mirrorStart(); });
+    dates.startView?.addEventListener('change', () => { mirrorStart(); });
+    mirrorStart();
+    mirrorEnd();
   }
   if (bookingDialog) {
-    const heroBooking = $('#heroBooking');
-    if (heroBooking) {
-      const date = $('#heroDate', heroBooking);
-      const guests = $('#heroGuests', heroBooking);
-      const result = $('#heroAvailability');
-      const continueButton = $('#heroContinue');
-      const checkButton = $('button[type="submit"]', heroBooking);
-      let checkedSelection = null;
-      let checkSequence = 0;
-      date.min = todayString();
-      heroBooking.addEventListener('input', () => {
-        checkSequence++;
-        checkedSelection = null;
-        continueButton.hidden = true;
-        result.textContent = '';
-        checkButton.disabled = false;
-        checkButton.textContent = 'Check availability';
-      });
-      continueButton.addEventListener('click', () => {
-        if (checkedSelection) openBooking(checkedSelection.venue, continueButton, checkedSelection);
-      });
-      heroBooking.addEventListener('submit', async event => {
-        event.preventDefault();
-        if (!heroBooking.reportValidity()) return;
-        const sequence = ++checkSequence;
-        const selection = { venue: $('#heroSpace', heroBooking).value, date: date.value, guests: guests.value || '1' };
-        continueButton.hidden = true;
-        checkedSelection = null;
-        checkButton.disabled = true;
-        checkButton.textContent = 'Checking…';
-        result.textContent = 'Checking the booking calendar…';
-        try {
-          const response = await fetch('api/pricing.php?venue=' + encodeURIComponent(selection.venue) + '&date=' + encodeURIComponent(selection.date), {
-            headers: { Accept: 'application/json' }, credentials: 'same-origin',
-            signal: AbortSignal.timeout(12000)
-          });
-          const out = await response.json();
-          if (sequence !== checkSequence) return;
-          if (response.status === 429) {
-            result.textContent = 'Availability checks are temporarily limited. Please wait a few minutes and try again, or contact us to check your date.';
-            return;
-          }
-          if (!response.ok || out.ok !== true || !out.state || typeof out.available !== 'boolean') throw new Error('Unavailable response');
-          const limit = out.seats_left ?? out.capacity;
-          if (!out.available) {
-            result.textContent = 'This space is unavailable on your selected date. Please try another date or space.';
-          } else if (limit !== null && limit !== undefined && Number(selection.guests) > Number(limit)) {
-            result.textContent = 'This date can accommodate ' + Number(limit) + ' people. Please reduce your guest count or choose another date.';
-          } else {
-            result.textContent = 'Available for your selected date and guest count.' + (out.seats_left != null ? ' ' + out.seats_left + ' workspace seats remaining.' : '') + ' Continue to enter your times and details. Availability is checked again when you submit.';
-            checkedSelection = selection;
-            continueButton.hidden = false;
-          }
-        } catch (error) {
-          if (sequence !== checkSequence) return;
-          result.textContent = 'We could not check availability right now. Please try again or contact us.';
-        } finally {
-          if (sequence === checkSequence) {
-            checkButton.disabled = false;
-            checkButton.textContent = 'Check availability';
-          }
-        }
-      });
-    }
     $$('[data-book]').forEach(btn => btn.addEventListener('click', () => { closeMenu(); openBooking(btn.dataset.book, btn); }));
-    $$('.space-option').forEach(btn => btn.addEventListener('click', () => selectVenue(btn.dataset.option)));
     $$('[data-close-booking]').forEach(el => el.addEventListener('click', closeBooking));
     bookingDialog.addEventListener('click', e => { if (e.target === bookingDialog) closeBooking(); });
     bookingDialog.addEventListener('close', () => previousFocus?.focus?.());
@@ -314,8 +213,8 @@
     $$('.reveal').forEach(el=>observer.observe(el));
   } else {$$('.reveal').forEach(el=>el.classList.add('is-visible'));}
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) $('.hero-video')?.pause();
-  $('#year').textContent = new Date().getFullYear();
-  function displayResponse(id, message, isError) { const target=$(id);target.replaceChildren();target.className=id==='#bookingFeedback'?'booking-feedback':'form-feedback';target.classList.add(isError?'error':'success');target.textContent=message; }
+  const yearEl = $('#year'); if (yearEl) yearEl.textContent = new Date().getFullYear();
+  function displayResponse(id, message, isError) { const target=$(id);if(!target)return;target.replaceChildren();target.className=id==='#bookingFeedback'?'booking-feedback':'form-feedback';target.classList.add(isError?'error':'success');target.textContent=message; }
   // Fetch the session CSRF token for real API submits.
   let csrfPromise = null;
   function getCsrfToken() {
@@ -343,17 +242,23 @@
     try { data = await res.json(); } catch (e) { data = {}; }
     return { ok: res.ok && data && data.ok === true, status: res.status, data: data };
   }
-  const formObject = (form) => { const out = {}; new FormData(form).forEach((v, k) => { out[k] = v; }); return out; };
-  // Real booking submit: popup posts to api/create-booking.php (like reserve.php).
+  const formObject = (form) => { const out = {}; new FormData(form).forEach((v, k) => { if (!/_display$/.test(k)) out[k] = v; }); return out; };
+  // Real booking submit: popup posts start_date/end_date/rate_id to api/create-booking.php.
   if (bookingForm) bookingForm.addEventListener('submit', async e=>{
     e.preventDefault();
     if(!bookingForm.reportValidity()) return;
-    const fd=new FormData(bookingForm);
-    // Client-side guards mirror reserve.php before the API call.
-    if(String(fd.get('date')) < todayString()){displayResponse('#bookingFeedback','Please choose today or a future date.',true);return;}
-    if(String(fd.get('end')) <= String(fd.get('start'))){displayResponse('#bookingFeedback','End time must be later than start time.',true);return;}
-    if(Number(fd.get('guests'))<1){displayResponse('#bookingFeedback','Please enter the expected number of people.',true);return;}
-    if(!fd.get('consent')){displayResponse('#bookingFeedback','Please accept the privacy terms to continue.',true);return;}
+    syncHiddenDates();
+    // Client-side guards mirror the API; totals are always server-quoted.
+    if (ui) {
+      const problem = ui.validate();
+      if (problem) { displayResponse('#bookingFeedback', problem, true); return; }
+    } else {
+      const fd=new FormData(bookingForm);
+      if(String(fd.get('start_date')) < todayString()){displayResponse('#bookingFeedback','Please choose today or a future date.',true);return;}
+      if(String(fd.get('end_date')) < String(fd.get('start_date'))){displayResponse('#bookingFeedback','The end date must be on or after the start date.',true);return;}
+      if(Number(fd.get('guests'))<1){displayResponse('#bookingFeedback','Please enter the expected number of people.',true);return;}
+      if(!fd.get('consent')){displayResponse('#bookingFeedback','Please accept the privacy terms to continue.',true);return;}
+    }
     const successPanel=$('#bookingSuccess'); if(successPanel) successPanel.hidden=true; // Hide old success on new submit
     const submitBtn = bookingForm.querySelector('.booking-submit');
     const submitHtml = submitBtn ? submitBtn.innerHTML : '';
@@ -363,10 +268,8 @@
     try {
       const out = await postJson('api/create-booking.php', payload);
       if (out.ok && out.data.reference) {
-        // Pay-in-popup forward-compat: if the API returns a payment URL,
-        // go to checkout instead of showing the success panel. The current
-        // API never returns one, so behaviour is unchanged until that backend lands.
-        const paymentUrl = out.data.payment_url || out.data.authorization_url;
+        // The API returns the verified checkout link; go there to pay.
+        const paymentUrl = uiLib ? uiLib.paymentUrl(out.data) : (out.data.payment_url || out.data.authorization_url);
         if (paymentUrl) { window.location.href = paymentUrl; return; }
         displayResponse('#bookingFeedback','',false);
         const ref=$('#bookingRef'); if(ref) ref.textContent=out.data.reference;
@@ -375,10 +278,13 @@
         const success=$('#bookingSuccess'); if(success){ success.hidden=false; success.scrollIntoView({behavior:'smooth',block:'nearest'}); success.focus({preventScroll:true}); }
         showToast('Booking request received — reference '+out.data.reference+'.');
         bookingForm.reset();
+        if (ui) ui.reset();
+        resetDates();
         selectVenue(state.venue);
       } else {
-        // 409 conflict / 422 validation / other all surface the API message.
-        displayResponse('#bookingFeedback', (out.data && out.data.error) ? out.data.error : 'We could not send your request. Please try again.', true);
+        // 409 conflict / 422 validation / 429 rate limit / other surface the API message.
+        const fallback = out.status === 429 ? 'Too many requests. Please wait a few minutes and try again.' : 'We could not send your request. Please try again.';
+        displayResponse('#bookingFeedback', (out.data && out.data.error) ? out.data.error : fallback, true);
       }
     } catch (err) {
       displayResponse('#bookingFeedback', 'Network error. Please check your connection and try again.', true);
