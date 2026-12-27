@@ -2527,3 +2527,71 @@ body.dr-service-page .dr-cta-band.dr-service-cta{
     padding:64px 0;
   }
 }
+
+/* Public photo bands and fixed navigation. Keep existing brand/nav geometry. */
+:root{--public-header-height:110px}
+html{scroll-padding-top:calc(var(--public-header-height) + 20px)}
+.site-header,
+body.dr-marketing .site-header,
+body.dr-marketing .site-header.dr-header--overlay{
+  position:absolute;inset:0 0 auto;z-index:60;
+  background:linear-gradient(180deg,rgba(8,10,12,.94),rgba(8,10,12,.78));
+  border-bottom:1px solid rgba(255,255,255,.2);
+  color:#fffdf8;
+}
+html body.dr-marketing:not(.after-hours-home) .site-header{position:fixed}
+body.dr-marketing .site-header .desktop-nav>ul>li>a,
+.site-header :is(.header-phone,.desktop-nav>a),
+body.dr-marketing .site-header .mobile-toggle{color:#fffdf8}
+.site-header .mobile-toggle{color:#fffdf8;background:transparent}
+.site-header .mobile-toggle span{background:currentColor}
+body.dr-marketing .site-header .desktop-nav>ul>li>a[aria-current="page"]{color:var(--dr-sand)}
+.site-header :focus-visible{outline-color:#d7b36a}
+body.dr-marketing .dr-page-intro,
+body.dr-marketing.dr-group-page .dr-page-intro,
+body.dr-marketing.dr-service-page .dr-page-intro{
+  min-height:520px;display:flex;align-items:center;
+  padding:calc(var(--public-header-height) + 72px) 0 72px;
+  color:var(--dr-white);border-bottom:0;
+  background-image:linear-gradient(90deg,rgba(8,10,12,.88),rgba(8,10,12,.7) 55%,rgba(8,10,12,.4)),var(--hero-image,url("images/stock/accounting-hero.jpg"));
+  background-size:cover;background-repeat:no-repeat;background-position:var(--hero-position,center);
+}
+body.dr-marketing .dr-page-intro h1{color:var(--dr-white)}
+body.dr-marketing .dr-page-intro .dr-eyebrow{color:var(--dr-sand)}
+body.dr-marketing .dr-page-intro .dr-intro-lead{color:rgba(255,253,248,.94)}
+body.dr-marketing .dr-hero-inner{padding-top:calc(var(--public-header-height) + 72px)}
+body.dr-marketing main :is(section,article)[id]{scroll-margin-top:20px}
+body.about-page{--hero-image:url("images/about-adviser.jpg");--hero-position:center 35%}
+body.tax-center-page{--hero-image:url("images/stock/heroes/tax-planning.jpg")}
+body.client-center-page{--hero-image:url("images/stock/heroes/bookkeeping.jpg")}
+body.contact-page{--hero-image:url("images/office-compound.jpg");--hero-position:center 42%}
+body.resources-page{--hero-image:url("images/workspace.jpg")}
+body.peer-review-page{--hero-image:url("images/stock/heroes/audits-reviews-compilations.jpg")}
+body.services-page:not(.dr-service-page){--hero-image:url("images/stock/accounting-hero.jpg")}
+body.training-page{--hero-image:url("images/training-conference.jpg")}
+body.workspace-page{--hero-image:url("images/workspace.jpg")}
+body.outdoor-page{--hero-image:url("images/outdoor_1.png")}
+.transaction-page .reserve-hero{
+  max-width:none;width:100%;margin:0 0 40px;
+  padding:calc(var(--public-header-height) + 56px) 26px 56px;
+  background:linear-gradient(90deg,rgba(8,10,12,.9),rgba(8,10,12,.58)),url("images/training-conference.jpg") center/cover no-repeat;
+  color:#fffdf8;--muted:#f0e9de;--ink2:#fffdf8;--accent:#d7b36a;
+}
+.reserve-hero h1{font-family:Georgia,'Times New Roman',serif;font-weight:400}
+.reserve-hero-meta{border-color:rgba(255,255,255,.3)}
+/* Transaction status screens have no hero: retain a safe content offset. */
+.transaction-page:has(>.site-header):not(.reserve-page) main{padding-top:calc(var(--public-header-height) + 32px)}
+@media(max-width:1180px){
+  .site-header .mobile-menu:not([hidden]){position:absolute;top:100%;left:0;right:0;max-height:calc(100dvh - var(--public-header-height));overflow-y:auto;overscroll-behavior:contain}
+}
+@media(max-width:560px){
+  :root{--public-header-height:76px}
+  body.dr-marketing .dr-page-intro,
+  body.dr-marketing.dr-group-page .dr-page-intro,
+  body.dr-marketing.dr-service-page .dr-page-intro{
+    min-height:460px;padding:calc(var(--public-header-height) + 48px) 0 52px;
+    background-position:var(--hero-mobile-position,var(--hero-position,center));
+  }
+  body.dr-marketing .dr-hero-inner{padding-top:calc(var(--public-header-height) + 48px)}
+  .transaction-page .reserve-hero{padding:calc(var(--public-header-height) + 40px) 0 44px}
+}

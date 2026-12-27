@@ -123,11 +123,11 @@ try {
 <title><?= drade_h($adminTitle) ?> &middot; Drade Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<!-- Weights actually used: Sora 500-800 headings/numerals, Manrope 400-800 body/UI -->
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<!-- Public-site display face; operational UI and numerals remain in Manrope. -->
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <!-- JS flag must land before CSS: modals stay inline (usable) without JS -->
 <script>document.documentElement.classList.add('js');</script>
-<link rel="stylesheet" href="../assets/admin.css?v=14">
+<link rel="stylesheet" href="../assets/admin.css?v=15">
 </head>
 <body>
 <a class="skip-link" href="#admin-main">Skip to content</a>
