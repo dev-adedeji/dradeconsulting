@@ -239,10 +239,11 @@ body.dr-marketing .desktop-nav > ul > li > a:hover{
 }
 body.dr-marketing .desktop-nav > ul > li > a[aria-current="page"]{
   color:var(--dr-forest-deep);
-  text-decoration:underline;
-  text-underline-offset:8px;
-  text-decoration-thickness:2px;
-  text-decoration-color:var(--dr-sand);
+}
+body.dr-marketing .site-header .desktop-nav > ul > li > a[aria-current="page"],
+body.dr-marketing .site-header .desktop-nav > ul > li > a[aria-current="page"]:hover{
+  color:var(--dr-sand);
+  text-decoration:none;
 }
 body.dr-marketing .desktop-nav .chev{
   margin-left:5px;
@@ -2535,7 +2536,7 @@ body.dr-marketing .site-header,
 body.dr-marketing .site-header.dr-header--overlay{
   position:absolute;inset:0 0 auto;z-index:60;
   background:transparent;
-  border-bottom:1px solid rgba(255,255,255,.2);
+  border-bottom:0;
   color:#fffdf8;
 }
 /* Site header is pulled up behind the first hero on every page so it shows the hero image through. */

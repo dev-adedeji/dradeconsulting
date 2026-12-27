@@ -187,7 +187,7 @@ $heading = $success ? 'Payment confirmed' : 'Payment not completed';
 <title><?= drade_h($heading) ?> &mdash; Drade Consulting</title>
 <!-- Perf: cache-bust after booking UI refresh -->
 <link rel="stylesheet" href="assets/site.css?v=18" />
-  <link rel="stylesheet" href="assets/modern.css?v=48" />
+  <link rel="stylesheet" href="assets/modern.css?v=49" />
   <script src="assets/modern.js?v=2" defer></script>
 </head>
 <body class="transaction-page">

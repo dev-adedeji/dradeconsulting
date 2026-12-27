@@ -317,11 +317,11 @@ body.dr-marketing .desktop-nav > ul > li > a{position:relative}
 body.dr-marketing .desktop-nav > ul > li > a::after{
   content:"";
   position:absolute;
-  left:14px;
-  right:14px;
-  bottom:6px;
-  height:1px;
-  background:currentColor;
+  left:10px;
+  right:10px;
+  bottom:4px;
+  height:2px;
+  background:var(--dr-sand);
   transform:scaleX(0);
   transform-origin:left center;
   transition:transform var(--m-dur-hover) var(--m-ease-out);
@@ -330,6 +330,10 @@ body.dr-marketing .desktop-nav > ul > li > a:hover::after,
 body.dr-marketing .desktop-nav > ul > li > a:focus-visible::after,
 body.dr-marketing .desktop-nav > ul > li > a[aria-current="page"]::after{
   transform:scaleX(1);
+}
+/* Transparent headers sit over dark hero photos: keep the indicator light on hover and on the active page. */
+body.dr-marketing .site-header:not(.dr-header--overlay) .desktop-nav > ul > li > a::after{
+  background:rgba(255,253,248,.9);
 }
 
 body.dr-marketing .site-header .dropdown{
