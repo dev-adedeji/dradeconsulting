@@ -57,7 +57,7 @@ h2 em{font-style:italic;color:var(--accent);font-weight:500}
 .underline-link:hover{color:var(--accent-deep)}
 
 /* ---------- header ---------- */
-.site-header{position:sticky;top:0;z-index:50;background:var(--paper);border-bottom:1px solid var(--line)}
+.site-header{position:relative;z-index:50;background:var(--paper);border-bottom:1px solid var(--line)}
 .header-in{display:flex;justify-content:space-between;align-items:center;gap:24px;max-width:1220px;margin:0 auto;padding:12px 26px}
 .logo{flex:none;display:flex;align-items:center;gap:12px}
 .logo img{height:40px;width:auto}

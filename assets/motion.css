@@ -361,8 +361,7 @@ body.dr-marketing .site-header .mobile-menu:not([hidden]){
 }
 
 body.dr-marketing:not(.after-hours-home) .site-header{
-  position:sticky;
-  top:0;
+  position:relative;
   z-index:50;
   transition:box-shadow var(--m-dur-hover) var(--m-ease-out),
              background-color var(--m-dur-hover) var(--m-ease-out);

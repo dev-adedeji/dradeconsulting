@@ -98,7 +98,7 @@ if ($booking) {
 <link rel="icon" type="image/jpeg" href="assets/images/drade-logo.jpeg" />
 <!-- Perf: cache-bust after booking UI refresh -->
 <link rel="stylesheet" href="assets/site.css?v=18" />
-  <link rel="stylesheet" href="assets/modern.css?v=47" />
+  <link rel="stylesheet" href="assets/modern.css?v=45" />
   <script src="assets/modern.js?v=2" defer></script>
 </head>
 <body class="transaction-page">
