@@ -24,8 +24,7 @@ node_modules/
 package.json
 package-lock.json
 
-# Local configuration and agent workspace (never commit real secrets)
-/inc/config.php
+# Local agent workspace (never commit real secrets)
 .kilo/
 
 # Local demo helper and source imagery/masters (not deployed)
