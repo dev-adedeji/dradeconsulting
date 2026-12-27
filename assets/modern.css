@@ -2535,11 +2535,26 @@ html{scroll-padding-top:calc(var(--public-header-height) + 20px)}
 body.dr-marketing .site-header,
 body.dr-marketing .site-header.dr-header--overlay{
   position:absolute;inset:0 0 auto;z-index:60;
-  background:linear-gradient(180deg,rgba(8,10,12,.94),rgba(8,10,12,.78));
-  border-bottom:1px solid rgba(255,255,255,.2);
+  background:transparent;
+  border-bottom:0;
+  box-shadow:none;
   color:#fffdf8;
 }
-html body.dr-marketing:not(.after-hours-home) .site-header{position:fixed}
+html body .site-header,
+html body.dr-marketing .site-header,
+html body.after-hours-home .site-header{
+  position:fixed!important;
+  top:0!important;
+}
+body.dr-marketing .site-header .mobile-menu:not([hidden]){
+  background:rgba(8,10,12,.97);
+  border-top:1px solid rgba(255,255,255,.16);
+}
+body.dr-marketing .site-header .mobile-menu .mobile-nav > li > a,
+body.dr-marketing .site-header .mobile-menu .mobile-nav-group > a,
+body.dr-marketing .site-header .mobile-menu .mobile-nav-sub a,
+body.dr-marketing .site-header .mobile-menu .mobile-nav-details > summary{color:#fffdf8}
+body.dr-marketing .site-header .mobile-menu a[aria-current="page"]{color:var(--dr-sand)}
 body.dr-marketing .site-header .desktop-nav>ul>li>a,
 .site-header :is(.header-phone,.desktop-nav>a),
 body.dr-marketing .site-header .mobile-toggle{color:#fffdf8}
