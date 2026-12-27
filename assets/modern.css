@@ -173,12 +173,11 @@ body.dr-marketing p{
 
 /* ---------- header ---------- */
 body.dr-marketing .site-header{
-  position:sticky;
-  top:0;
+  position:relative;
   z-index:50;
-  background:var(--dr-cream);
+  background:transparent;
   color:var(--dr-ink);
-  border-bottom:1px solid var(--dr-line);
+  border-bottom:1px solid transparent;
   box-shadow:none;
 }
 body.dr-marketing .header-in{
@@ -2535,9 +2534,26 @@ html{scroll-padding-top:calc(var(--public-header-height) + 20px)}
 body.dr-marketing .site-header,
 body.dr-marketing .site-header.dr-header--overlay{
   position:absolute;inset:0 0 auto;z-index:60;
-  background:linear-gradient(180deg,rgba(8,10,12,.94),rgba(8,10,12,.78));
+  background:transparent;
   border-bottom:1px solid rgba(255,255,255,.2);
   color:#fffdf8;
+}
+/* Site header is pulled up behind the first hero on every page so it shows the hero image through. */
+body.dr-marketing .site-header:not(.dr-header--overlay),
+body.reserve-page .site-header{
+  margin-bottom:calc(-1 * var(--public-header-height) - 1px);
+}
+body.dr-marketing .dr-page-intro,
+body.dr-marketing.dr-group-page .dr-page-intro,
+body.dr-marketing.dr-service-page .dr-page-intro,
+body.dr-marketing.dr-service-page .dr-service-hero{
+  padding-top:calc(var(--public-header-height) + 72px);
+}
+body.dr-marketing .dr-page-intro .dr-container,
+body.dr-marketing.dr-group-page .dr-page-intro .dr-container,
+body.dr-marketing.dr-service-page .dr-page-intro .dr-container{
+  position:relative;
+  z-index:1;
 }
 body.dr-marketing .site-header .desktop-nav>ul>li>a,
 .site-header :is(.header-phone,.desktop-nav>a),
