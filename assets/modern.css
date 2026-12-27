@@ -2535,8 +2535,8 @@ html{scroll-padding-top:calc(var(--public-header-height) + 20px)}
 body.dr-marketing .site-header,
 body.dr-marketing .site-header.dr-header--overlay{
   position:absolute;inset:0 0 auto;z-index:60;
+  --header-logo-height:82px;
   background:transparent;
-  border-bottom:0;
   box-shadow:none;
   color:#fffdf8;
 }
@@ -2545,6 +2545,7 @@ html body.dr-marketing .site-header,
 html body.after-hours-home .site-header{
   position:fixed!important;
   top:0!important;
+  background:var(--dr-cream,#f2f4f3);
 }
 body.dr-marketing .site-header .mobile-menu:not([hidden]){
   background:rgba(8,10,12,.97);
@@ -2555,11 +2556,34 @@ body.dr-marketing .site-header .mobile-menu .mobile-nav-group > a,
 body.dr-marketing .site-header .mobile-menu .mobile-nav-sub a,
 body.dr-marketing .site-header .mobile-menu .mobile-nav-details > summary{color:#fffdf8}
 body.dr-marketing .site-header .mobile-menu a[aria-current="page"]{color:var(--dr-sand)}
-body.dr-marketing .site-header .desktop-nav>ul>li>a,
-.site-header :is(.header-phone,.desktop-nav>a),
-body.dr-marketing .site-header .mobile-toggle{color:#fffdf8}
-.site-header .mobile-toggle{color:#fffdf8;background:transparent}
+.site-header .mobile-toggle{background:transparent}
 .site-header .mobile-toggle span{background:currentColor}
+html body:not(.after-hours-home) .site-header :is(.word b,.word span,.header-phone,.desktop-nav>ul>li>a,.desktop-nav>ul>li>a[aria-current="page"]),
+html body:not(.after-hours-home) .site-header .mobile-toggle{color:var(--dr-forest-deep,#163838)}
+html body:not(.after-hours-home) .site-header .desktop-nav .chev{color:var(--dr-sand,#d7b36a)}
+.site-header.is-scrolled,
+html body .site-header.is-scrolled,
+html body.dr-marketing .site-header.is-scrolled,
+html body.after-hours-home .site-header.is-scrolled{
+  background:var(--dr-cream,#f2f4f3);
+  border-bottom:1px solid var(--dr-line,#e4dcc6);
+  box-shadow:0 12px 32px rgba(16,42,42,.09);
+}
+.site-header.is-scrolled .header-in{
+  min-height:calc(var(--public-header-height) - 26px);
+}
+.site-header .logo img{transition:height 220ms cubic-bezier(.22,1,.36,1)}
+.site-header.is-scrolled .logo img{
+  height:56px;
+}
+/* Logo keeps its full box before scrolling so the fixed header never shifts page content. */
+html body:not(.after-hours-home) .site-header:not(.is-scrolled) .logo img{
+  height:var(--header-logo-height,82px);
+}
+/* Reserve the fixed header's space above page content. */
+html body:not(.after-hours-home) .site-header + main{
+  padding-top:calc(var(--public-header-height) + 24px);
+}
 body.dr-marketing .site-header .desktop-nav>ul>li>a[aria-current="page"]{color:var(--dr-sand)}
 .site-header :focus-visible{outline-color:#d7b36a}
 body.dr-marketing .dr-page-intro,
