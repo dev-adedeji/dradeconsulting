@@ -961,7 +961,8 @@ function drade_mark_booking_paid(string $reference, array $verified, string $gat
         $stmt = $pdo->prepare(
             'SELECT id, reference, status, amount_kobo, currency, customer_email,
                     customer_name, venue_id, booking_date, booking_end_date,
-                    start_time, end_time, guests, payment_verified_at, hold_expires_at
+                    start_time, end_time, guests, package_label, customer_phone, purpose, notes,
+                    payment_verified_at, hold_expires_at
              FROM bookings WHERE reference = :reference LIMIT 1 FOR UPDATE'
         );
         $stmt->execute([':reference' => $reference]);
@@ -974,8 +975,9 @@ function drade_mark_booking_paid(string $reference, array $verified, string $gat
         }
         $out['booking'] = $booking;
 
-        $venueLock = $pdo->prepare('SELECT id FROM venues WHERE id = :id FOR UPDATE');
+        $venueLock = $pdo->prepare('SELECT name, `key` FROM venues WHERE id = :id FOR UPDATE');
         $venueLock->execute([':id' => (int) $booking['venue_id']]);
+        $venue = $venueLock->fetch();
 
         $expectedAmount   = (int) $booking['amount_kobo'];
         $expectedCurrency = strtoupper((string) $booking['currency']);
@@ -1100,6 +1102,8 @@ function drade_mark_booking_paid(string $reference, array $verified, string $gat
 
         $pdo->commit();
 
+        $booking['venue_name'] = (string) ($venue['name'] ?? '');
+        $booking['venue_key'] = (string) ($venue['key'] ?? '');
         $out['outcome'] = 'paid';
         $out['booking'] = $booking;
         return $out;

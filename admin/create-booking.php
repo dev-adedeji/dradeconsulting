@@ -19,8 +19,7 @@
  *     discretionary discount on top is refused (clear error). Manual discounts
  *     remain available for day/range bookings and require a reason.
  *
- * Booking is created as confirmed with a payment-hold window so the existing
- * generate_link action can issue the payment link.
+ * After the booking is saved, the customer receives its payment link by email.
  */
 
 declare(strict_types=1);
@@ -30,6 +29,7 @@ require_once __DIR__ . '/../inc/csrf.php';
 require_once __DIR__ . '/../inc/auth.php';
 require_once __DIR__ . '/../inc/helpers.php';
 require_once __DIR__ . '/../inc/db.php';
+require_once __DIR__ . '/../inc/booking-mail.php';
 
 // Both staff and admins may create bookings with discounts.
 drade_require_admin_role('admin', 'staff');
@@ -388,7 +388,42 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST') 
     $rangeLabel = $bookingStart . ' to ' . $bookingEnd;
     $packageNote = $packageLabel !== null ? ' Package: ' . $packageLabel . '.' : '';
     $_SESSION['flash_success'] = 'Booking ' . $reference . ' created as confirmed for ' . $rangeLabel
-        . ' at ' . drade_money_display($amountKobo) . '.' . $packageNote . ' Generate the payment link below.';
+        . ' at ' . drade_money_display($amountKobo) . '.' . $packageNote;
+
+    $paymentUrl = '';
+    $intro = 'Your booking has been created. No payment is due.';
+    if ($amountKobo > 0) {
+        $paymentUrl = drade_base_url() . '/pay.php?ref=' . rawurlencode($reference) . '&t=' . rawurlencode($paymentToken);
+        $intro = 'Your booking has been created. Please complete payment using the link below within '
+            . $holdHours . ($holdHours === 1 ? ' hour.' : ' hours.');
+    }
+    $rows = drade_booking_mail_rows([
+        'reference' => $reference,
+        'venue_name' => $venue['name'],
+        'venue_key' => $venue['key'],
+        'booking_date' => $bookingStart,
+        'booking_end_date' => $bookingEnd,
+        'start_time' => $startTime,
+        'end_time' => $endTime,
+        'guests' => $old['guests'],
+        'package_label' => $packageLabel,
+        'amount_kobo' => $amountKobo,
+    ]);
+    $textRows = $paymentUrl !== '' ? $rows + ['Payment link' => $paymentUrl] : $rows;
+    $sent = drade_send_mail(
+        $old['email'],
+        'Booking created - ' . $reference,
+        drade_email_text('Booking created', $textRows, $intro),
+        null,
+        drade_email_template('Booking created', $rows, $intro, $paymentUrl)
+    );
+    if ($sent) {
+        $_SESSION['flash_success'] .= ' Customer email sent.';
+    } else {
+        $_SESSION['flash_error'] = $paymentUrl !== ''
+            ? 'The customer email could not be sent. Copy the payment link below to share it.'
+            : 'The customer email could not be sent.';
+    }
     header('Location: booking.php?id=' . $newId);
     exit;
 }

@@ -16,7 +16,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/inc/bootstrap.php';
 require_once __DIR__ . '/inc/helpers.php';
 require_once __DIR__ . '/inc/paystack.php';
-require_once __DIR__ . '/inc/mailer.php';
+require_once __DIR__ . '/inc/booking-mail.php';
 require_once __DIR__ . '/inc/db.php';
 
 $reference = '';
@@ -114,26 +114,9 @@ if ($reference !== '' && preg_match('/^[A-Za-z0-9._-]{4,80}$/', $reference)) {
                             }
 
                             try {
-                                $to = (string) ($booking['customer_email'] ?? '');
-                                if ($to !== '') {
-                                    $rows = [
-                                        'Reference' => $reference,
-                                        'Venue'     => $venueName,
-                                        'Date'      => $rangeEnd !== '' && $rangeEnd > (string) $booking['booking_date']
-                                            ? (string) $booking['booking_date'] . ' to ' . $rangeEnd
-                                            : (string) $booking['booking_date'],
-                                        'Time'      => $rangeEnd !== '' && $rangeEnd > (string) $booking['booking_date']
-                                            ? 'Full day'
-                                            : (string) $booking['start_time'] . ' - ' . (string) $booking['end_time'],
-                                        'Amount'    => $amountLabel,
-                                    ];
-                                    $intro = 'We have received your payment. Your booking is confirmed.';
-                                    $html  = drade_email_template('Payment received', $rows, $intro);
-                                    $text  = drade_email_text('Payment received', $rows, $intro);
-                                    drade_send_mail($to, 'Payment received - ' . $reference, $text, null, $html);
-                                }
+                                drade_send_paid_booking_emails($result['booking']);
                             } catch (Throwable $e) {
-                                drade_log_error('pay-return confirmation email failed: ' . $e->getMessage());
+                                drade_log_error('pay-return booking emails failed: ' . $e->getMessage());
                             }
 
                             $success = true;

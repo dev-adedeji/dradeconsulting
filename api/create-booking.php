@@ -18,7 +18,6 @@ declare(strict_types=1);
 require_once __DIR__ . '/../inc/bootstrap.php';
 require_once __DIR__ . '/../inc/csrf.php';
 require_once __DIR__ . '/../inc/helpers.php';
-require_once __DIR__ . '/../inc/mailer.php';
 require_once __DIR__ . '/../inc/db.php';
 
 require_once __DIR__ . '/../inc/rate-limit.php';
@@ -288,53 +287,6 @@ $hold = $pdo->prepare('UPDATE bookings SET hold_expires_at = DATE_ADD(NOW(), INT
 $hold->execute([':ref' => $reference]);
 $pdo->commit();
 $paymentUrl = rtrim(drade_base_url(), '/') . '/pay.php?ref=' . rawurlencode($reference) . '&t=' . rawurlencode($paymentToken);
-
-// ---- Notifications (guarded; failures must not fail the request) ------------
-$venueName = (string) $venue['name'];
-$dateLabel = $bookingStart === $bookingEnd ? $bookingStart : ($bookingStart . ' to ' . $bookingEnd);
-$timeLabel = $startTime . ' - ' . $endTime;
-
-$staffTo = (string) drade_setting('notify_email', drade_setting('booking_email', ''));
-if ($staffTo !== '') {
-    try {
-        $rows = [
-            'Reference' => $reference,
-            'Space'     => $venueName,
-            'Date'      => $dateLabel,
-            'Time'      => $timeLabel,
-            'Guests'    => (string) $guests,
-            'Package'   => $packageLabel !== null ? $packageLabel : '-',
-            'Amount'    => drade_money($amountKobo),
-            'Name'      => $name,
-            'Email'     => $email,
-            'Phone'     => $phone !== '' ? $phone : '-',
-            'Purpose'   => $purpose !== '' ? $purpose : '-',
-            'Notes'     => $notes !== '' ? $notes : '-',
-        ];
-        $html = drade_email_template('New booking request', $rows, 'A customer has started checkout. Payment is pending with a fifteen-minute hold.');
-        $text = drade_email_text('New booking request', $rows, 'A customer has started checkout. Payment is pending with a fifteen-minute hold.');
-        drade_send_mail($staffTo, 'New booking request ' . $reference, $text, $email, $html);
-    } catch (Throwable $e) {
-        drade_log_error('create-booking staff email failed: ' . $e->getMessage());
-    }
-}
-
-try {
-    $rows = [
-        'Reference' => $reference,
-        'Space'     => $venueName,
-        'Date'      => $dateLabel,
-        'Time'      => $timeLabel,
-        'Guests'    => (string) $guests,
-        'Amount'    => drade_money($amountKobo),
-    ];
-    $intro = 'Your booking is awaiting payment. Complete payment within fifteen minutes to secure your space. Continue securely: ' . $paymentUrl . '';
-    $html  = drade_email_template('We received your request', $rows, $intro);
-    $text  = drade_email_text('We received your request', $rows, $intro);
-    drade_send_mail($email, 'We received your booking request', $text, null, $html);
-} catch (Throwable $e) {
-    drade_log_error('create-booking customer email failed: ' . $e->getMessage());
-}
 
 drade_json([
     'ok'          => true,

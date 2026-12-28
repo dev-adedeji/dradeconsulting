@@ -362,8 +362,9 @@ function drade_mail_dot_stuff(string $text): string
  * @param string                    $heading Email heading.
  * @param array<string,string>      $rows    Label => value detail rows.
  * @param string                    $intro   Optional lead paragraph.
+ * @param string                    $paymentUrl Optional checkout URL.
  */
-function drade_email_template(string $heading, array $rows, string $intro = ''): string
+function drade_email_template(string $heading, array $rows, string $intro = '', string $paymentUrl = ''): string
 {
     $gold  = '#d7b36a';
     $dark  = '#0d0f10';
@@ -402,6 +403,12 @@ function drade_email_template(string $heading, array $rows, string $intro = ''):
             $html .= '</tr>';
         }
         $html .= '</table>';
+    }
+
+    if (in_array(parse_url($paymentUrl, PHP_URL_SCHEME), ['http', 'https'], true)) {
+        $html .= '<p style="margin:24px 0 0;"><a href="' . drade_h($paymentUrl)
+            . '" style="display:inline-block;padding:12px 20px;border-radius:6px;background:' . $gold
+            . ';color:' . $dark . ';font-weight:700;text-decoration:none;">Pay for your booking</a></p>';
     }
 
     $html .= '</td></tr>';

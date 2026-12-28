@@ -18,12 +18,9 @@ $oldVenue  = $val($old, 'venue');
 $oldPackage = $val($old, 'package');
 $venues    = drade_available_venues();
 $today     = (new DateTimeImmutable('today'))->format('Y-m-d');
-// JSON for a data-* attribute: escapes < > & ' " so it cannot break the tag.
-$jsonAttr  = static function ($value): string {
-    return (string) json_encode(
-        $value,
-        JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES
-    );
+// Escape the JSON as HTML, including the quotes in the JSON structure.
+$jsonAttr = static function ($value): string {
+    return drade_h((string) json_encode($value));
 };
 $purposes = [
     'training' => ['Professional training', 'Seminar / workshop', 'Conference / presentation', 'Business meeting', 'Capacity-building programme', 'Other'],
@@ -73,7 +70,7 @@ foreach ($venues as $v) {
       Creates a booking on the customer&rsquo;s behalf as <strong>confirmed</strong> with a
       <?= (int) max(1, (int) drade_setting('payments_hold_expiry_hours', '24')) ?>-hour payment hold.
       The space&rsquo;s published price and any package are applied by the server; you never type a price.
-      After saving you generate the payment link.
+      The customer receives an email with the payment link after you save.
     </p>
 
     <?php if ($flashError !== ''): ?>

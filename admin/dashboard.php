@@ -424,7 +424,7 @@ require __DIR__ . '/partials/header.php';
 
 <p class="dashboard-footnote">
   Public bookings proceed directly to payment with a temporary hold.
-  For bookings created by staff, generate a payment link from the booking record.
+  For bookings created by staff, the payment link is emailed to the customer.
 </p>
 
 <?php if (in_array(drade_admin_user()['role'] ?? '', ['admin', 'staff'], true)): ?>
