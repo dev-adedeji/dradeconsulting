@@ -15,50 +15,14 @@
   const submitBtn = document.getElementById('reserveSubmit') || form.querySelector('button[type="submit"]');
 
   const venues = {
-    training: { name: 'Training & Conference Hall', fullDay: true, seats: false, purposes: ['Professional training','Seminar / workshop','Conference / presentation','Business meeting','Capacity-building programme','Other'] },
-    workspace: { name: 'Library & Shared Workspace', fullDay: false, seats: true, purposes: ['Remote work','Studying / reading','Freelance work','Quiet desk work','Small study group','Other'] },
-    outdoor: { name: 'Outdoor Event & Garden Space', fullDay: true, seats: false, purposes: ['Small party / celebration','Get-together','Outdoor business meeting','Outdoor training','Networking event','Other'] }
+    training: { purposes: ['Professional training','Seminar / workshop','Conference / presentation','Business meeting','Capacity-building programme','Other'] },
+    workspace: { purposes: ['Remote work','Studying / reading','Freelance work','Quiet desk work','Small study group','Other'] },
+    outdoor: { purposes: ['Small party / celebration','Get-together','Outdoor business meeting','Outdoor training','Networking event','Other'] }
   };
   // Start from the server-rendered space so ?space= preselects correctly.
   const venueInput = $('#reserveVenue');
-  const state = { venue: (venueInput && venueInput.value) || 'training' };
 
-  const uiLib = window.DradeBookingUI;
-  const priceEl = document.getElementById('reservePrice');
-  const ui = uiLib ? uiLib.wire({ root: priceEl ? priceEl.parentElement : form, meta: venues }) : null;
-  const policyNote = $('#reservePolicyNote');
-
-  // Visible mirror inputs drive the hidden start_date/end_date the API expects.
-  const startView = $('[data-field="start-date-display"]', form);
-  const endView = $('[data-field="end-date-display"]', form);
-  const mirrorStart = () => {
-    if (!ui || !startView) return;
-    if (ui.fields.start) ui.fields.start.value = startView.value;
-    if (endView) endView.min = startView.value || uiLib.todayString();
-  };
-  const mirrorEnd = () => { if (ui && ui.fields.end && endView) ui.fields.end.value = endView.value; };
-  if (ui) {
-    // The shared controller binds the visible pickers (quotes on start/end/
-    // seat/package change) and pushes auto-set ends/resets back through
-    // state.onChange; page listeners only keep the hidden API fields current.
-    ui.bindViews(startView, endView);
-    ui.state.onChange = () => {
-      if (ui.fields.start && startView) { startView.value = ui.fields.start.value; startView.min = uiLib.todayString(); }
-      if (ui.fields.end && endView) endView.value = ui.fields.end.value;
-    };
-  }
-  if (startView) {
-    startView.min = uiLib ? uiLib.todayString() : '';
-    startView.addEventListener('input', () => { mirrorStart(); });
-    startView.addEventListener('change', () => { mirrorStart(); });
-  }
-  if (endView && ui) {
-    // Package end dates are re-asserted by the controller; keep the mirror exact.
-    endView.addEventListener('input', () => { if (!ui.state.package) mirrorEnd(); });
-    endView.addEventListener('change', () => { if (!ui.state.package) mirrorEnd(); });
-  }
-
-  const todayString = () => (uiLib ? uiLib.todayString() : new Date().toISOString().slice(0, 10));
+  const ui = window.DradeBookingUI.wire({ form });
   const showToast = (message) => { if (!toast) return; toast.textContent = message; toast.hidden = false; window.setTimeout(() => { toast.hidden = true; }, 5200); };
   const setFeedback = (message, isError) => {
     if (!feedback) return;
@@ -77,27 +41,15 @@
     });
   }
 
-  function describeVenue(key) {
-    if (!policyNote) return;
-    const meta = venues[key];
-    if (!meta) return;
-    policyNote.textContent = meta.fullDay
-      ? 'This space is booked for the full day, inclusive of the end date. The daily total shown is confirmed by our booking system.'
-      : 'Workspace is priced per seat, per day. Packages cover a whole run of days, and the total shown is confirmed by our booking system.';
-  }
-
-  function selectVenue(key) {
+  function selectVenue(key, reset = false) {
     if (!venues[key]) return;
-    state.venue = key;
-    const input = $('#reserveVenue'); if (input) input.value = key;
     $$('.space-option').forEach(el => {
       const active = el.dataset.option === key;
       el.classList.toggle('active', active);
       el.setAttribute('aria-pressed', String(active));
     });
     fillPurposes(key);
-    describeVenue(key);
-    if (ui) ui.selectVenue(key);
+    ui.selectVenue(key, { reset });
   }
 
   $$('.space-option').forEach(btn => btn.addEventListener('click', () => { selectVenue(btn.dataset.option); setFeedback('', false); }));
@@ -150,19 +102,9 @@
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!form.reportValidity()) return;
-    mirrorStart();
-    mirrorEnd();
-
-    const data = new FormData(form);
-    const startValue = String(data.get('start_date') || (startView && startView.value) || '');
-    const endValue = String(data.get('end_date') || (endView && endView.value) || '');
-    if (!startValue) { setFeedback('Please choose your start date.', true); return; }
-    if (startValue < todayString()) { setFeedback('Please choose today or a future date.', true); return; }
-    if (!endValue || endValue < startValue) { setFeedback('The end date must be on or after the start date.', true); return; }
-    if (uiLib && uiLib.inclusiveDays(startValue, endValue) > 180) { setFeedback('A booking can span at most 180 days.', true); return; }
-    if (Number(data.get('guests')) < 1) { setFeedback('Please enter the expected number of people.', true); return; }
-    if (!data.get('consent')) { setFeedback('Please accept the privacy terms to continue.', true); return; }
+    if (submitBtn.disabled || !form.reportValidity()) return;
+    const problem = ui.validate();
+    if (problem) { setFeedback(problem, true); return; }
 
     setFeedback('Preparing payment...', false);
     if (successBox) successBox.hidden = true;
@@ -171,12 +113,8 @@
     const originalButton = submitBtn ? submitBtn.innerHTML : '';
     if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Preparing payment...'; }
 
-    const payload = {};
-    data.forEach((v, k) => { if (!/_display$/.test(k)) payload[k] = v; });
-    payload.consent = !!payload.consent;
-    payload.start_date = startValue;
-    payload.end_date = endValue;
-    payload.rate_id = String(data.get('rate_id') || '');
+    const payload = Object.fromEntries(new FormData(form));
+    payload.consent = Boolean(payload.consent);
 
     try {
       const token = await getCsrfToken();
@@ -191,7 +129,7 @@
 
       if (res.ok && out && out.ok && out.reference) {
         // The API returns the verified checkout link; go there to pay.
-        const paymentUrl = uiLib ? uiLib.paymentUrl(out) : (out.payment_url || out.authorization_url);
+        const paymentUrl = out.payment_url || out.authorization_url;
         if (paymentUrl) { window.location.assign(paymentUrl); return; }
         setFeedback('', false);
         if (refEl) refEl.textContent = out.reference;
@@ -206,14 +144,9 @@
           successBox.focus({ preventScroll: true });
         }
         showToast('Booking request received — reference ' + out.reference + '.');
+        const venue = venueInput.value;
         form.reset();
-        if (ui) {
-          ui.reset();
-        } else {
-          if (startView) startView.value = todayString();
-          if (endView) endView.value = todayString();
-        }
-        selectVenue(state.venue);
+        selectVenue(venue, true);
       } else {
         const fallback = res.status === 429 ? 'Too many requests. Please wait a few minutes and try again.' : 'We could not send your request. Please try again.';
         setFeedback((out && out.error) ? out.error : fallback, true);
@@ -225,5 +158,5 @@
     }
   });
 
-  selectVenue(state.venue);
+  selectVenue(venueInput.value, true);
 })();

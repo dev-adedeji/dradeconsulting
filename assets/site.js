@@ -10,110 +10,42 @@
   const toast = $('#siteToast');
   let previousFocus = null;
   const venues = {
-    training: { name: 'Training & Conference Hall', image: 'assets/images/training-conference.jpg', fullDay: true, seats: false, purposes: ['Professional training','Seminar / workshop','Conference / presentation','Business meeting','Capacity-building programme','Other'] },
-    workspace: { name: 'Library & Shared Workspace', image: 'assets/images/workspace.jpg', fullDay: false, seats: true, purposes: ['Remote work','Studying / reading','Freelance work','Quiet desk work','Small study group','Other'] },
-    outdoor: { name: 'Outdoor Event & Garden Space', image: 'assets/images/outdoor_1.png', fullDay: true, seats: false, purposes: ['Small party / celebration','Get-together','Outdoor business meeting','Outdoor training','Networking event','Other'] }
+    training: { name: 'Training & Conference Hall', image: 'assets/images/training-conference.jpg', purposes: ['Professional training','Seminar / workshop','Conference / presentation','Business meeting','Capacity-building programme','Other'] },
+    workspace: { name: 'Library & Shared Workspace', image: 'assets/images/workspace.jpg', purposes: ['Remote work','Studying / reading','Freelance work','Quiet desk work','Small study group','Other'] },
+    outdoor: { name: 'Outdoor Event & Garden Space', image: 'assets/images/outdoor_1.png', purposes: ['Small party / celebration','Get-together','Outdoor business meeting','Outdoor training','Networking event','Other'] }
   };
-  const state = { venue: 'training' };
-  const todayString = () => { const d = new Date(); const adjusted = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return adjusted.toISOString().slice(0, 10); };
+  const ui = bookingForm && window.DradeBookingUI?.wire({ form: bookingForm });
   const showToast = (message) => { if (!toast) return; toast.textContent = message; toast.hidden = false; window.setTimeout(() => { toast.hidden = true; }, 5200); };
-  // Shared package/range controller (quote line, end-date sync, payload fields).
-  const uiLib = window.DradeBookingUI;
-  const ui = (uiLib && bookingForm) ? (() => {
-    const bookingPriceEl = $('#bookingPrice');
-    const wired = uiLib.wire({ root: bookingPriceEl ? bookingPriceEl.parentElement : bookingForm, meta: venues });
-    if (wired) {
-      const errorFeedback = $('#bookingFeedback');
-      wired.state.onError = (message) => { if (errorFeedback) { errorFeedback.className = 'booking-feedback error'; errorFeedback.textContent = message; } };
-    }
-    return wired;
-  })() : null;
-  const dates = {
-    // Visible start_date_display/end_date_display inputs mirror the hidden API
-    // fields the shared controller quotes from.
-    startView: bookingForm ? $('[data-field="start-date-display"]', bookingForm) : null,
-    endView: bookingForm ? $('[data-field="end-date-display"]', bookingForm) : null
-  };
-  const mirrorStart = () => {
-    if (!ui || !dates.startView) return;
-    if (ui.fields.start) ui.fields.start.value = dates.startView.value;
-    if (dates.endView) dates.endView.min = dates.startView.value || todayString();
-  };
-  const mirrorEnd = () => {
-    if (!ui || !dates.endView) return;
-    if (ui.fields.end) ui.fields.end.value = dates.endView.value;
-  };
-  if (ui) {
-    // The controller binds the visible date inputs once (it fires page mirror
-    // listeners first, then quotes) and pushes auto-set ends/resets back into
-    // them through state.onChange.
-    ui.bindViews(dates.startView, dates.endView);
-    ui.state.onChange = () => {
-      if (ui.fields.start && dates.startView) { dates.startView.value = ui.fields.start.value; dates.startView.min = todayString(); }
-      if (ui.fields.end && dates.endView) dates.endView.value = ui.fields.end.value;
-    };
-    if (dates.startView) dates.startView.min = todayString();
-  }
-  const syncHiddenDates = () => { mirrorStart(); mirrorEnd(); };
-  function resetDates() {
-    if (!ui) return;
-    if (dates.startView) { dates.startView.value = todayString(); dates.startView.min = todayString(); }
-    if (dates.endView) { dates.endView.value = todayString(); dates.endView.min = todayString(); }
-    if (ui.fields.start) ui.fields.start.value = todayString();
-    if (ui.fields.end) ui.fields.end.value = todayString();
-  }
-  function selectVenue(key, selection) {
-    if (!venues[key]) return;
-    state.venue = key;
+
+  function selectVenue(key, reset = false) {
     const meta = venues[key];
-    $('#bookingSpace').value = key;
+    if (!meta) return;
+    if (!reset && $('#bookingSpace').value === key) return;
     $('#bookingSideImage').src = meta.image;
-    $$('.space-option').forEach(el => { const active = el.dataset.option === key; el.classList.toggle('active', active); el.setAttribute('aria-pressed', String(active)); });
-    const purpose = $('#bookingPurpose'); purpose.replaceChildren();
-    const placeholder = document.createElement('option'); placeholder.value = ''; placeholder.textContent = 'Select purpose'; purpose.append(placeholder);
-    meta.purposes.forEach(label => { const opt = document.createElement('option'); opt.value = label; opt.textContent = label; purpose.append(opt); });
-    const guestInput = $('[name="guests"]', bookingForm);
-    if (guestInput) {
-      guestInput.value = selection && selection.guests ? selection.guests : (key === 'workspace' ? '1' : guestInput.value || '1');
-    }
-    if (selection) {
-      const startView = dates.startView;
-      if (startView) { startView.value = selection.date || todayString(); if (dates.endView) dates.endView.value = selection.end || selection.date || todayString(); }
-    }
-    const policy = $('#bookingDialog [data-role="booking-policy"]');
-    if (policy) policy.textContent = meta.fullDay ? 'Full-day booking. Your rate covers the whole day, inclusive of the end date.' : 'Priced per seat, per day. Packages cover a whole run of days.';
-    $('#bookingTitle').innerHTML = key === 'workspace' ? 'A better place<br/><em>to focus.</em>' : key === 'outdoor' ? 'Make the moment<br/><em>memorable.</em>' : 'Your next great<br/><em>experience starts here.</em>';
+    $('#bookingSideImage').alt = meta.name;
+    $$('.space-option', bookingDialog).forEach(option => {
+      const active = option.dataset.option === key;
+      option.classList.toggle('active', active);
+      option.setAttribute('aria-pressed', String(active));
+    });
+    $('#bookingPurpose').replaceChildren(new Option('Select purpose', ''), ...meta.purposes.map(label => new Option(label, label)));
+    $('#bookingTitle').textContent = meta.name;
     $('#bookingFeedback').textContent = '';
-    if (ui) {
-      ui.selectVenue(key);
-      if (dates.startView) dates.startView.min = todayString();
-    }
+    ui.selectVenue(key, { reset });
   }
-  function openBooking(key, trigger, selection) {
-    previousFocus = trigger || document.activeElement;
-    if (dates.startView) dates.startView.min = todayString();
-    selectVenue(key, selection);
-    if (!bindingDialogOpen()) bookingDialog.showModal();
-    window.setTimeout(() => { if (dates.startView) { dates.startView.focus(); dates.startView.showPicker?.(); } }, 30);
-  }
-  function closeBooking() { bookingDialog.close(); previousFocus?.focus?.(); }
-  // Guard: the popup only exists on pages that include it.
-  function bindingDialogOpen() { return !!(bookingDialog && bookingDialog.open); }
-  if (bookingForm && ui) {
-    // Hidden start field mirrors the visible picker before the quote runs.
-    ui.fields.start.addEventListener('input', () => { mirrorStart(); });
-    ui.fields.start.addEventListener('change', () => { mirrorStart(); });
-    ui.fields.end.addEventListener('input', () => { mirrorEnd(); });
-    ui.fields.end.addEventListener('change', () => { mirrorEnd(); });
-    dates.startView?.addEventListener('input', () => { mirrorStart(); });
-    dates.startView?.addEventListener('change', () => { mirrorStart(); });
-    mirrorStart();
-    mirrorEnd();
-  }
-  if (bookingDialog) {
-    $$('[data-book]').forEach(btn => btn.addEventListener('click', () => { closeMenu(); openBooking(btn.dataset.book, btn); }));
-    $$('[data-close-booking]').forEach(el => el.addEventListener('click', closeBooking));
-    bookingDialog.addEventListener('click', e => { if (e.target === bookingDialog) closeBooking(); });
+
+  if (bookingDialog && ui) {
+    $$('[data-book]').forEach(button => button.addEventListener('click', () => {
+      closeMenu();
+      previousFocus = button;
+      selectVenue(button.dataset.book, true);
+      bookingDialog.showModal();
+      bookingDialog.scrollTop = 0;
+      $('.space-option.active', bookingDialog)?.focus({ preventScroll: true });
+    }));
+    $$('.space-option', bookingDialog).forEach(button => button.addEventListener('click', () => selectVenue(button.dataset.option)));
+    $$('[data-close-booking]', bookingDialog).forEach(button => button.addEventListener('click', () => bookingDialog.close()));
+    bookingDialog.addEventListener('click', event => { if (event.target === bookingDialog) bookingDialog.close(); });
     bookingDialog.addEventListener('close', () => previousFocus?.focus?.());
   }
   function watchVideo(source, title, trigger) {
@@ -242,23 +174,13 @@
     try { data = await res.json(); } catch (e) { data = {}; }
     return { ok: res.ok && data && data.ok === true, status: res.status, data: data };
   }
-  const formObject = (form) => { const out = {}; new FormData(form).forEach((v, k) => { if (!/_display$/.test(k)) out[k] = v; }); return out; };
+  const formObject = (form) => { const out = {}; new FormData(form).forEach((v, k) => { out[k] = v; }); return out; };
   // Real booking submit: popup posts start_date/end_date/rate_id to api/create-booking.php.
-  if (bookingForm) bookingForm.addEventListener('submit', async e=>{
+  if (ui) bookingForm.addEventListener('submit', async e=>{
     e.preventDefault();
-    if(!bookingForm.reportValidity()) return;
-    syncHiddenDates();
-    // Client-side guards mirror the API; totals are always server-quoted.
-    if (ui) {
-      const problem = ui.validate();
-      if (problem) { displayResponse('#bookingFeedback', problem, true); return; }
-    } else {
-      const fd=new FormData(bookingForm);
-      if(String(fd.get('start_date')) < todayString()){displayResponse('#bookingFeedback','Please choose today or a future date.',true);return;}
-      if(String(fd.get('end_date')) < String(fd.get('start_date'))){displayResponse('#bookingFeedback','The end date must be on or after the start date.',true);return;}
-      if(Number(fd.get('guests'))<1){displayResponse('#bookingFeedback','Please enter the expected number of people.',true);return;}
-      if(!fd.get('consent')){displayResponse('#bookingFeedback','Please accept the privacy terms to continue.',true);return;}
-    }
+    if (bookingForm.querySelector('.booking-submit')?.disabled || !bookingForm.reportValidity()) return;
+    const problem = ui.validate();
+    if (problem) { displayResponse('#bookingFeedback', problem, true); return; }
     const successPanel=$('#bookingSuccess'); if(successPanel) successPanel.hidden=true; // Hide old success on new submit
     const submitBtn = bookingForm.querySelector('.booking-submit');
     const submitHtml = submitBtn ? submitBtn.innerHTML : '';
@@ -269,7 +191,7 @@
       const out = await postJson('api/create-booking.php', payload);
       if (out.ok && out.data.reference) {
         // The API returns the verified checkout link; go there to pay.
-        const paymentUrl = uiLib ? uiLib.paymentUrl(out.data) : (out.data.payment_url || out.data.authorization_url);
+        const paymentUrl = out.data.payment_url || out.data.authorization_url;
         if (paymentUrl) { window.location.href = paymentUrl; return; }
         displayResponse('#bookingFeedback','',false);
         const ref=$('#bookingRef'); if(ref) ref.textContent=out.data.reference;
@@ -277,10 +199,9 @@
         if(wa){ const base=wa.getAttribute('data-wa-base')||wa.href.split('?')[0]; wa.setAttribute('data-wa-base',base); wa.href=base+'?text='+encodeURIComponent('Hello Drade Consulting, I just submitted booking request '+out.data.reference+'.'); wa.hidden=false; }
         const success=$('#bookingSuccess'); if(success){ success.hidden=false; success.scrollIntoView({behavior:'smooth',block:'nearest'}); success.focus({preventScroll:true}); }
         showToast('Booking request received — reference '+out.data.reference+'.');
+        const venue = $('#bookingSpace').value;
         bookingForm.reset();
-        if (ui) ui.reset();
-        resetDates();
-        selectVenue(state.venue);
+        selectVenue(venue, true);
       } else {
         // 409 conflict / 422 validation / 429 rate limit / other surface the API message.
         const fallback = out.status === 429 ? 'Too many requests. Please wait a few minutes and try again.' : 'We could not send your request. Please try again.';

@@ -48,7 +48,7 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
 <meta name="csrf-token" content="<?= drade_h($csrf) ?>" />
 <link rel="icon" type="image/jpeg" href="assets/images/drade-logo.jpeg" />
 <!-- Perf: cache-bust after booking UI refresh -->
-<link rel="stylesheet" href="assets/site.css?v=18" />
+<link rel="stylesheet" href="assets/site.css?v=19" />
   <link rel="stylesheet" href="assets/modern.css?v=49" />
   <script src="assets/modern.js?v=2" defer></script>
 <!-- SEO: Service/Offer JSON-LD for the three bookable spaces -->
@@ -109,31 +109,20 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
               <span class="space-option-cta">Plan an event</span>
             </button>
           </div>
-          <!-- Server quote line, filled from api/pricing.php by booking.js -->
-          <div class="booking-price" id="reservePrice" data-role="summary" aria-live="polite"></div>
           <form id="reserveForm" novalidate>
             <input type="hidden" name="venue" id="reserveVenue" value="<?= drade_h($selected) ?>" data-field="venue" />
-            <input type="hidden" name="start_date" value="" data-field="start-date" />
-            <input type="hidden" name="end_date" value="" data-field="end-date" />
-            <input type="hidden" name="rate_id" value="" data-field="rate-id" />
             <input type="hidden" name="csrf" value="<?= drade_h($csrf) ?>" />
-            <div class="booking-policy" data-role="booking-policy">Selected dates are booked for the full day, inclusive of the end date.</div>
-            <div class="booking-group-label" id="slotLabel"><i aria-hidden="true">01</i> YOUR DATES &amp; VISIT DETAILS</div>
+            <div class="booking-group-label" id="slotLabel">Dates and booking options</div>
             <div class="booking-form-grid" role="group" aria-labelledby="slotLabel">
-              <label class="full" data-field="package-wrap" hidden>Choose a package
-                <select name="package" data-field="package" aria-describedby="reservePackageNote"></select>
-                <small class="booking-field-hint" id="reservePackageNote">Packages fix the length of your booking. Keep daily booking for a custom date range.</small>
+              <label class="full" hidden>Booking option <select name="rate_id" data-field="package"><option value="">Daily booking</option></select></label>
+              <label>Start date <input type="date" name="start_date" data-field="start-date" required /></label>
+              <label>End date <input type="date" name="end_date" data-field="end-date" aria-describedby="reserveEndHint" required />
+                <small class="booking-field-hint" id="reserveEndHint" data-name="end-hint"></small>
               </label>
-              <label>Start date <input type="date" name="start_date_display" data-field="start-date-display" required />
-                <small class="booking-field-hint" data-name="start-hint"></small>
-              </label>
-              <label>End date <input type="date" name="end_date_display" data-field="end-date-display" required />
-                <small class="booking-field-hint" data-name="end-hint"></small>
-              </label>
-              <label class="full" data-field="guests-wrap"><span>Number of people</span> <input type="number" name="guests" min="1" max="500" value="1" data-field="guests" required /></label>
+              <label class="full" hidden>Number of seats <input type="number" name="guests" min="1" max="500" value="1" data-field="guests" /></label>
             </div>
-            <p class="booking-slot-note" id="reservePolicyNote">Training, conference and outdoor bookings run for the whole day. Workspace is priced per seat, per day. The date range is inclusive, and the total shown is confirmed by our booking system.</p>
-            <div class="booking-group-label" id="detailsLabel"><i aria-hidden="true">02</i> YOUR DETAILS</div>
+            <div class="booking-price" id="reservePrice" data-role="summary" aria-live="polite"></div>
+            <div class="booking-group-label" id="detailsLabel">Your details</div>
             <div class="booking-form-grid" role="group" aria-labelledby="detailsLabel">
               <label>Full name <input type="text" name="name" autocomplete="name" maxlength="100" required placeholder="Full name" /></label>
               <label>Email address <input type="email" name="email" autocomplete="email" maxlength="150" required placeholder="you@example.com" /></label>
@@ -193,8 +182,8 @@ $selected  = array_key_exists($requested, $spaces) ? $requested : 'training';
   <?php endif; ?>
 
   <div class="toast" id="siteToast" role="status" aria-live="polite" hidden></div>
-  <script defer src="assets/booking-ui.js?v=1"></script>
-  <script defer src="assets/booking.js?v=5"></script>
-  <script defer src="assets/site.js?v=13"></script>
+  <script defer src="assets/booking-ui.js?v=2"></script>
+  <script defer src="assets/booking.js?v=6"></script>
+  <script defer src="assets/site.js?v=14"></script>
 </body>
 </html>
