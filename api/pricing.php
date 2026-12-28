@@ -22,12 +22,26 @@ declare(strict_types=1);
 require_once __DIR__ . '/../inc/bootstrap.php';
 require_once __DIR__ . '/../inc/helpers.php';
 require_once __DIR__ . '/../inc/db.php';
+require_once __DIR__ . '/../inc/auth.php';
 
 require_once __DIR__ . '/../inc/rate-limit.php';
 
 drade_require_method('GET');
 
-drade_require_rate_limit('rate-pricing', 60, 600);
+// Authenticated staff/admin quoting is not part of the anonymous public
+// rate-limit surface: the admin create-booking dialog calls this endpoint
+// directly and must keep working if the private counter store is temporarily
+// unavailable. Only start a session when the browser already presents one so
+// anonymous pricing requests do not create sessions.
+$pricingAdmin = null;
+if (isset($_COOKIE['DRADESESSID'])) {
+    drade_secure_session_start();
+    $pricingAdmin = drade_admin_user();
+}
+$pricingAdminRole = is_array($pricingAdmin) ? (string) ($pricingAdmin['role'] ?? '') : '';
+if (!in_array($pricingAdminRole, ['admin', 'staff'], true)) {
+    drade_require_rate_limit('rate-pricing', 60, 600);
+}
 
 // ---- Venue ------------------------------------------------------------------
 $venues = drade_available_venues();
